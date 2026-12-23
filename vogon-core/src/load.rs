@@ -76,17 +76,18 @@ impl std::error::Error for LoadError {
     }
 }
 
-/// Loads the workspace whose manifest is in `root`.
+/// Loads the workspace of the manifest file `manifest`, usually
+/// `<root>/`[`MANIFEST`]. Source patterns are relative to its directory.
 ///
 /// Problems in the workspace are reported as diagnostics; only I/O failures
 /// other than a missing file are returned as errors.
-pub fn load(root: &Path) -> Result<Loaded, LoadError> {
+pub fn load(manifest: &Path) -> Result<Loaded, LoadError> {
     let mut loader = Loader {
         sources: Sources::default(),
         diagnostics: Vec::new(),
         lints: Lints::default(),
     };
-    let workspace = loader.run(root)?;
+    let workspace = loader.run(manifest)?;
     let Loader {
         sources,
         mut diagnostics,
@@ -109,14 +110,19 @@ struct Loader {
 }
 
 impl Loader {
-    fn run(&mut self, root: &Path) -> Result<Option<Workspace>, LoadError> {
-        let Some(manifest) = self.load_manifest(root)? else {
+    fn run(&mut self, manifest_path: &Path) -> Result<Option<Workspace>, LoadError> {
+        // `Path::parent` is empty for a bare file name.
+        let root = match manifest_path.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => parent,
+            _ => Path::new("."),
+        };
+        let Some(manifest) = self.load_manifest(manifest_path, root)? else {
             return Ok(None);
         };
         self.lints = manifest.lints.clone();
         let mut elements = Vec::new();
         let mut complete = true;
-        for (name, path) in discover(root, &manifest.sources)? {
+        for (name, path) in discover(root, manifest_path, &manifest.sources)? {
             match self.load_element(name, path)? {
                 Some(element) => elements.push(element),
                 None => complete = false,
@@ -158,16 +164,19 @@ impl Loader {
         }
     }
 
-    fn load_manifest(&mut self, root: &Path) -> Result<Option<Manifest>, LoadError> {
-        let path = root.join(MANIFEST);
-        if !path.exists() {
+    fn load_manifest(&mut self, path: &Path, root: &Path) -> Result<Option<Manifest>, LoadError> {
+        let name = path
+            .file_name()
+            .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy())
+            .into_owned();
+        if !path.is_file() {
             self.diagnostics.push(
-                Diagnostic::new(Code::E0001, format!("manifest `{MANIFEST}` not found"))
+                Diagnostic::new(Code::E0001, format!("manifest `{name}` not found"))
                     .with_help("run `vogon init` to create a workspace"),
             );
             return Ok(None);
         }
-        let Some(source) = self.read(&path, MANIFEST, Code::E0001)? else {
+        let Some(source) = self.read(path, &name, Code::E0001)? else {
             return Ok(None);
         };
         let file = self.sources.get(source);
@@ -254,7 +263,11 @@ fn is_blank_line(line: &str) -> bool {
 
 /// Files matched by the source patterns, sorted by name, without duplicates
 /// and without the manifest.
-fn discover(root: &Path, patterns: &[String]) -> Result<Vec<(String, PathBuf)>, LoadError> {
+fn discover(
+    root: &Path,
+    manifest: &Path,
+    patterns: &[String],
+) -> Result<Vec<(String, PathBuf)>, LoadError> {
     let invalid_root = || {
         LoadError::new(
             root,
@@ -262,7 +275,7 @@ fn discover(root: &Path, patterns: &[String]) -> Result<Vec<(String, PathBuf)>, 
         )
     };
     let escaped_root = glob::Pattern::escape(root.to_str().ok_or_else(invalid_root)?);
-    let manifest = fs::canonicalize(root.join(MANIFEST)).map_err(|e| LoadError::new(root, e))?;
+    let manifest = fs::canonicalize(manifest).map_err(|e| LoadError::new(manifest, e))?;
     let options = glob::MatchOptions {
         case_sensitive: true,
         require_literal_separator: true,

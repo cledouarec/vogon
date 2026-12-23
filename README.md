@@ -117,7 +117,8 @@ the workspace (and of the workspaces that depend on it).
 
 ## Workspace
 
-A workspace is a directory containing a `vogon.yaml` manifest and element files.
+A workspace is a directory containing a manifest, `vogon.yaml` by default, and
+element files.
 
 ```text
 my-processes/
@@ -541,9 +542,13 @@ docs/
 | Command | Description |
 |---------|-------------|
 | `vogon init [<dir>]` | Create a workspace with a manifest. |
-| `vogon check [--deny-warnings]` | Load, validate and report diagnostics. |
-| `vogon build [--output <dir>]` | Check, then generate the Markdown documentation. |
+| `vogon check [-c <file>] [--deny-warnings]` | Load, validate and report diagnostics. |
+| `vogon build [-c <file>] [--output <dir>]` | Check, then generate the Markdown documentation. |
 | `vogon schema` | Print the JSON Schema of element files, for editors. |
+
+`-c`, `--config <file>` selects the manifest of the workspace; it defaults to
+`vogon.yaml` in the current directory. The `sources` patterns are relative to
+the directory of the manifest.
 
 Exit codes: `0` success, `1` the workspace has errors, `2` usage or I/O error.
 
