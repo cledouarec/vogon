@@ -2,3 +2,5 @@ vogon: 1
 name: fixture
 responsibility_model: rasic
 sources: ["**/*.yaml"]
+lints:
+  W0101: allow

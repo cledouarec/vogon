@@ -1,0 +1,8 @@
+kind: activity
+id: loose-phase
+name: loose-phase
+status: draft
+level: phase
+description: The loose-phase.
+contains: [loose-task]
+after: []

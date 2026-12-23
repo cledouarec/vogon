@@ -791,6 +791,126 @@ fn w0201_not_produced() {
             from the inputs
     "#);
 }
+#[test]
+fn w0101_never_referenced() {
+    let rendered = warnings("w0101-never-referenced", &[Code::W0101, Code::W0101]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::W0101
+
+      ⚠ guidance `review-checklist` is never referenced
+       ╭─[review-checklist.yaml:2:5]
+     1 │ kind: guidance
+     2 │ id: review-checklist
+       ·     ────────┬───────
+       ·             ╰── no element refers to this guidance
+     3 │ name: Review checklist
+       ╰────
+      help: reference it, or remove it
+    vogon::W0101
+
+      ⚠ role `tester` is never referenced
+       ╭─[tester.yaml:2:5]
+     1 │ kind: role
+     2 │ id: tester
+       ·     ───┬──
+       ·        ╰── no element refers to this role
+     3 │ name: Tester
+       ╰────
+      help: reference it, or remove it
+    "#);
+}
+#[test]
+fn w0102_not_contained() {
+    let rendered = warnings(
+        "w0102-not-contained",
+        &[
+            Code::W0102,
+            Code::W0102,
+            Code::W0102,
+            Code::W0102,
+            Code::W0102,
+        ],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::W0102
+
+      ⚠ task `draft-notes` is not contained by any process
+       ╭─[draft-notes.yaml:2:5]
+     1 │ kind: task
+     2 │ id: draft-notes
+       ·     ─────┬─────
+       ·          ╰── not in the tree of a process
+     3 │ name: draft-notes
+       ╰────
+      help: add it to the `contains` list of a process or of one of its
+            activities, or remove it
+    vogon::W0102
+
+      ⚠ activity `loose-phase` is not contained by any process
+       ╭─[loose-phase.yaml:2:5]
+     1 │ kind: activity
+     2 │ id: loose-phase
+       ·     ─────┬─────
+       ·          ╰── not in the tree of a process
+     3 │ name: loose-phase
+       ╰────
+      help: add it to the `contains` list of a process or of one of its
+            activities, or remove it
+    vogon::W0102
+
+      ⚠ task `loose-task` is not contained by any process
+       ╭─[loose-task.yaml:2:5]
+     1 │ kind: task
+     2 │ id: loose-task
+       ·     ─────┬────
+       ·          ╰── not in the tree of a process
+     3 │ name: loose-task
+       ╰────
+      help: add it to the `contains` list of a process or of one of its
+            activities, or remove it
+    vogon::W0102
+
+      ⚠ activity `nested-a` is not contained by any process
+       ╭─[nested-a.yaml:2:5]
+     1 │ kind: activity
+     2 │ id: nested-a
+       ·     ────┬───
+       ·         ╰── not in the tree of a process
+     3 │ name: nested-a
+       ╰────
+      help: add it to the `contains` list of a process or of one of its
+            activities, or remove it
+    vogon::W0102
+
+      ⚠ activity `nested-b` is not contained by any process
+       ╭─[nested-b.yaml:2:5]
+     1 │ kind: activity
+     2 │ id: nested-b
+       ·     ────┬───
+       ·         ╰── not in the tree of a process
+     3 │ name: nested-b
+       ╰────
+      help: add it to the `contains` list of a process or of one of its
+            activities, or remove it
+    "#);
+}
+#[test]
+fn w0202_never_consumed() {
+    let rendered = warnings("w0202-never-consumed", &[Code::W0202]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::W0202
+
+      ⚠ work product `design-document` is produced but never consumed
+       ╭─[design-document.yaml:2:5]
+     1 │ kind: work_product
+     2 │ id: design-document
+       ·     ───────┬───────
+       ·            ╰── in the `outputs` of a task only
+     3 │ name: Design document
+       ╰────
+      help: add it to the `inputs` of a task, or remove it from the outputs
+    "#);
+}
 
 #[test]
 fn activity_order_makes_their_tasks_upstream() {
@@ -890,6 +1010,8 @@ const MANIFEST: &[u8] = b"vogon: 1
 name: tmp
 responsibility_model: raci
 sources: [\"**/*.yaml\", \"roles/*.yaml\", \"roles/*.yaml\"]
+lints:
+  W0101: allow
 ";
 
 #[test]
@@ -934,7 +1056,7 @@ fn manifest_can_have_any_name_and_sources_are_relative_to_it() {
     let dir = workspace(&[
         (
             "processes/acme.yaml",
-            b"vogon: 1\nname: acme\nresponsibility_model: raci\nsources: [\"roles/*.yaml\"]\n",
+            b"vogon: 1\nname: acme\nresponsibility_model: raci\nsources: [\"roles/*.yaml\"]\nlints:\n  W0101: allow\n",
         ),
         (
             "processes/roles/architect.yaml",
