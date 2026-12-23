@@ -23,6 +23,7 @@ use crate::raw::{
     RawTask, RawWorkProduct, Ref, VersionOnly,
 };
 use crate::source::{SourceFile, SourceId, Sources, Span};
+use crate::validate;
 
 /// File name of the manifest.
 pub const MANIFEST: &str = "vogon.yaml";
@@ -138,17 +139,30 @@ impl Loader {
             tracing::debug!("references not resolved: some element files did not load");
             return Ok(None);
         }
+        let errors = self.error_count();
         let elements = Resolver {
             manifest: &manifest,
             sources: &self.sources,
             diagnostics: &mut self.diagnostics,
         }
         .resolve(elements);
-        Ok(Some(Workspace {
+        let workspace = Workspace {
             root: root.to_owned(),
             manifest,
             elements,
-        }))
+        };
+        if self.error_count() == errors {
+            // The semantic rules assume that every reference resolves.
+            validate::validate(&workspace, &mut self.diagnostics);
+        }
+        Ok(Some(workspace))
+    }
+
+    fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.level() == Level::Error)
+            .count()
     }
 
     fn read(&mut self, path: &Path, name: &str, code: Code) -> Result<Option<SourceId>, LoadError> {

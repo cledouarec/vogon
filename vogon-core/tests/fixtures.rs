@@ -556,6 +556,69 @@ fn e0105_unknown_alias() {
             reference
     "#);
 }
+#[test]
+fn e0301_no_responsible() {
+    let rendered = errors("e0301-no-responsible", &[Code::E0301]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0301
+
+      × task `write-design` has no responsible role
+       ╭─[write-design.yaml:2:5]
+     1 │ kind: task
+     2 │ id: write-design
+       ·     ──────┬─────
+       ·           ╰── no role in `responsibilities.responsible`
+     3 │ name: Write the design
+       ╰────
+      help: list at least one role doing the work in `responsible`
+    "#);
+}
+#[test]
+fn e0302_several_letters() {
+    let rendered = errors("e0302-several-letters", &[Code::E0302, Code::E0302]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0302
+
+      × `architect` is both responsible and accountable on `write-design`
+        ╭─[write-design.yaml:15:16]
+     14 │   responsible: [architect]
+     15 │   accountable: architect
+        ·                ────┬────
+        ·                    ╰── already responsible
+     16 │   consulted: [developer, developer]
+        ╰────
+      help: a role holds at most one letter on a task; keep the one that applies
+    vogon::E0302
+
+      × `developer` is listed twice as consulted on `write-design`
+        ╭─[write-design.yaml:16:26]
+     15 │   accountable: architect
+     16 │   consulted: [developer, developer]
+        ·                          ────┬────
+        ·                              ╰── already consulted
+     17 │ guidance: []
+        ╰────
+      help: a role holds at most one letter on a task; keep the one that applies
+    "#);
+}
+#[test]
+fn e0303_support_with_raci() {
+    let rendered = errors("e0303-support-with-raci", &[Code::E0303]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0303
+
+      × `support` is not a letter of the RACI model
+        ╭─[write-code.yaml:16:13]
+     15 │   accountable: architect
+     16 │   support: [tester]
+        ·             ───┬──
+        ·                ╰── the manifest selects `raci`
+     17 │ guidance: []
+        ╰────
+      help: move these roles to `responsible` or `consulted`, or select
+            `responsibility_model: rasic` in the manifest
+    "#);
+}
 
 #[test]
 fn valid_workspace_loads_without_diagnostics() {

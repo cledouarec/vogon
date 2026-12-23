@@ -1,0 +1,5 @@
+kind: role
+id: developer
+name: Developer
+status: draft
+description: Writes the code.

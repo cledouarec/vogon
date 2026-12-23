@@ -17,6 +17,7 @@ pub mod model;
 mod raw;
 mod schema;
 pub mod source;
+mod validate;
 
 use std::path::Path;
 
