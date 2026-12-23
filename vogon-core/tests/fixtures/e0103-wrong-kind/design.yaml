@@ -1,0 +1,7 @@
+kind: work_product
+id: design
+name: Design
+status: approved
+owner: design
+description: The design.
+guidance: [architect]

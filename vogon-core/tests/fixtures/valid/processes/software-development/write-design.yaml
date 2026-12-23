@@ -1,0 +1,17 @@
+kind: task
+id: write-design
+name: Write the design
+status: approved
+description: Write the design document.
+inputs: []
+outputs: [design-document]
+entry_criteria: []
+exit_criteria:
+  - The design document is complete.
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: architect
+guidance: [design-template]

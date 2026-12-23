@@ -1,0 +1,7 @@
+kind: work_product
+id: Design_Document
+name: Design Document
+status: approved
+owner: Lead Architect
+description: The design.
+guidance: ["corp:", "a:b:c"]

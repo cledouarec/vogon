@@ -1,0 +1,688 @@
+//! Snapshot tests on fixture workspaces: at least one fixture per diagnostic
+//! code. Each test checks the exact set of codes reported, then the rendered
+//! diagnostics.
+
+use std::path::{Path, PathBuf};
+
+use miette::{GraphicalReportHandler, GraphicalTheme};
+use vogon_core::model::{Description, Element, Structure, TailoringOperation, Target};
+use vogon_core::{CheckOptions, Code, Loaded, check, diagnostic};
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join(name)
+}
+
+fn load(name: &str) -> Loaded {
+    check(&fixture(name), CheckOptions::default()).expect("fixture is readable")
+}
+
+fn render(loaded: &Loaded) -> String {
+    let handler = GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor())
+        .with_width(80)
+        .with_links(false);
+    diagnostic::render(&loaded.diagnostics, &loaded.sources, &handler)
+}
+
+/// Loads a fixture whose diagnostics include an error, checks the exact codes
+/// reported and returns the rendered diagnostics.
+fn errors(dir: &str, codes: &[Code]) -> String {
+    let loaded = load(dir);
+    let found: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(found, codes);
+    assert!(loaded.workspace.is_none());
+    render(&loaded)
+}
+
+#[test]
+fn e0001_missing_manifest() {
+    let rendered = errors("e0001-missing-manifest", &[Code::E0001]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0001
+
+      × manifest `vogon.yaml` not found
+      help: run `vogon init` to create a workspace
+    "#);
+}
+#[test]
+fn e0001_invalid_manifest() {
+    let rendered = errors("e0001-invalid-manifest", &[Code::E0001]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0001
+
+      × unknown field `source`, expected one of `vogon`, `name`,
+      │ `responsibility_model`, `sources`, `dependencies`, `lints`
+       ╭─[vogon.yaml:4:1]
+     3 │ responsibility_model: rasic
+     4 │ source: ["**/*.yaml"]
+       · ──────
+       ╰────
+    "#);
+}
+#[test]
+fn e0001_manifest_content() {
+    let rendered = errors(
+        "e0001-manifest-content",
+        &[Code::E0001, Code::E0001, Code::E0001, Code::E0001],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0001
+
+      × invalid glob pattern `roles/[a-z.yaml`
+       ╭─[vogon.yaml:5:5]
+     4 │ sources:
+     5 │   - "roles/[a-z.yaml"
+       ·     ────────┬────────
+       ·             ╰── invalid range pattern
+     6 │ dependencies:
+       ╰────
+    vogon::E0001
+
+      × invalid dependency alias `Corp`
+       ╭─[vogon.yaml:7:3]
+     6 │ dependencies:
+     7 │   Corp:
+       ·   ──┬─
+       ·     ╰── ids use lowercase letters, digits and `-`
+     8 │     path: ../corp
+       ╰────
+    vogon::E0001
+
+      × `E0101` is an error and cannot be configured
+        ╭─[vogon.yaml:10:3]
+      9 │ lints:
+     10 │   E0101: allow
+        ·   ──┬──
+        ·     ╰── not a warning
+     11 │   W9999: deny
+        ╰────
+      help: only warnings (`W` codes) can be configured
+    vogon::E0001
+
+      × unknown diagnostic code `W9999`
+        ╭─[vogon.yaml:11:3]
+     10 │   E0101: allow
+     11 │   W9999: deny
+        ·   ──┬──
+        ·     ╰── unknown code
+        ╰────
+    "#);
+}
+#[test]
+fn e0002_version() {
+    let rendered = errors("e0002-version", &[Code::E0002]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0002
+
+      × unsupported format version `2`
+       ╭─[vogon.yaml:1:8]
+     1 │ vogon: 2
+       ·        ┬
+       ·        ╰── this version of Vogon reads format 1
+     2 │ name: fixture
+       ╰────
+      help: upgrade Vogon, or fix the version
+    "#);
+}
+#[test]
+fn e0003_yaml_syntax() {
+    let rendered = errors(
+        "e0003-yaml-syntax",
+        &[Code::E0003, Code::E0003, Code::E0003, Code::E0003],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0003
+
+      × mapping values are not allowed in this context
+       ╭─[bad-indent.yaml:3:7]
+     2 │ id: architect
+     3 │   name: : Architect
+       ·       ─
+       ╰────
+    vogon::E0003
+
+      × duplicate mapping key `name` is not allowed here
+       ╭─[duplicate-key.yaml:4:1]
+     3 │ name: Analyst
+     4 │ name: Business analyst
+       · ────
+     5 │ status: draft
+       ╰────
+    vogon::E0003
+
+      × merge key not allowed here
+       ╭─[merge-key.yaml:6:1]
+     5 │ name: Reviewer
+     6 │ <<: *base
+       · ──
+     7 │ description: Merge keys are rejected.
+       ╰────
+    vogon::E0003
+
+      × only single YAML document expected but multiple found
+       ╭─[two-documents.yaml:7:1]
+     6 │ ---
+     7 │ kind: role
+       · ▲
+     8 │ id: other
+       ╰────
+    "#);
+}
+#[test]
+fn e0004_shape() {
+    let rendered = errors(
+        "e0004-shape",
+        &[
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+            Code::E0004,
+        ],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0004
+
+      × `empty.yaml` is empty
+      help: an element file holds exactly one element
+    vogon::E0004
+
+      × missing field `name`
+       ╭─[missing-field.yaml:1:1]
+     1 │ kind: role
+       · ▲
+     2 │ id: developer
+       ╰────
+    vogon::E0004
+
+      × a process cannot both contain its tree and extend another process
+       ╭─[process-both.yaml:8:10]
+     7 │ contains: []
+     8 │ extends: base
+       ·          ────
+     9 │ tailoring: []
+       ╰────
+      help: remove `extends` and `tailoring`, or `contains`
+    vogon::E0004
+
+      × a process needs either `contains` or `extends`
+       ╭─[process-neither.yaml:2:5]
+     1 │ kind: process
+     2 │ id: neither
+       ·     ───────
+     3 │ name: Neither
+       ╰────
+      help: list the children of the process in `contains`, or tailor another
+            process with `extends` and `tailoring`
+    vogon::E0004
+
+      × `extends` requires `tailoring`
+       ╭─[process-no-tailoring.yaml:7:10]
+     6 │ description: Extends without tailoring.
+     7 │ extends: base
+       ·          ────
+       ╰────
+      help: write `tailoring: []` to inherit the base process unchanged
+    vogon::E0004
+
+      × a tailoring operation cannot also be a `replace` operation
+        ╭─[tailoring-operations.yaml:10:14]
+      9 │   - remove: a
+     10 │     replace: b
+        ·              ─
+     11 │   - add: c
+        ╰────
+      help: write one operation per list item
+    vogon::E0004
+
+      × missing `position` in an `add` operation
+        ╭─[tailoring-operations.yaml:11:10]
+     10 │     replace: b
+     11 │   - add: c
+        ·          ─
+     12 │     to: d
+        ╰────
+      help: add `position` to this operation
+    vogon::E0004
+
+      × `set` is not allowed in a `replace` operation
+        ╭─[tailoring-operations.yaml:15:10]
+     14 │     with: f
+     15 │     set: { name: x }
+        ·          ─
+     16 │   - to: g
+        ╰────
+      help: remove `set`
+    vogon::E0004
+
+      × a tailoring operation needs one of `add`, `remove`, `replace` or
+      │ `override`
+        ╭─[tailoring-operations.yaml:16:5]
+     15 │     set: { name: x }
+     16 │   - to: g
+        ·     ▲
+        ╰────
+      help: write one operation per list item
+    vogon::E0004
+
+      × unknown field `identifier`, expected one of `name`, `status`,
+      │ `description`, `tags`, `inputs`, `outputs`, `entry_criteria`,
+      │ `exit_criteria`, `after`, `feedback`, `rework`, `responsibilities`,
+      │ `guidance`, `level`, `contains`
+        ╭─[tailoring-override.yaml:10:12]
+      9 │   - override: n
+     10 │     set: { identifier: o }
+        ·            ──────────
+        ╰────
+    vogon::E0004
+
+      × invalid value: string "middle", expected `first`, `last`, `{ before:
+      │ <id> }` or `{ following: <id> }`
+        ╭─[tailoring-position.yaml:11:5]
+     10 │     to: i
+     11 │     position: middle
+        ·     ────────
+        ╰────
+    vogon::E0004
+
+      × a position needs exactly one of `before` and `following`
+        ╭─[tailoring-relative-position.yaml:11:15]
+     10 │     to: k
+     11 │     position: { before: l, following: m }
+        ·               ─
+        ╰────
+    vogon::E0004
+
+      × unknown field `descriptoin`, expected one of `kind`, `id`, `name`,
+      │ `status`, `description`, `tags`
+       ╭─[unknown-field.yaml:5:1]
+     4 │ status: approved
+     5 │ descriptoin: Owns the design.
+       · ───────────
+       ╰────
+    vogon::E0004
+
+      × unknown element kind `milestone`
+       ╭─[unknown-kind.yaml:1:7]
+     1 │ kind: milestone
+       ·       ────┬────
+       ·           ╰── unknown kind
+     2 │ id: release
+       ╰────
+      help: expected one of `role`, `work_product`, `guidance`, `task`,
+            `activity`, `process`
+    vogon::E0004
+
+      × unknown variant `done`, expected one of `draft`, `review`, `approved`,
+      │ `deprecated`
+       ╭─[unknown-status.yaml:4:9]
+     3 │ name: Tester
+     4 │ status: done
+       ·         ────
+     5 │ description: Tests.
+       ╰────
+    vogon::E0004
+
+      × expected string scalar
+       ╭─[wrong-type.yaml:5:8]
+     4 │ status: approved
+     5 │ owner: [architect, developer]
+       ·        ─
+     6 │ description: The design.
+       ╰────
+    "#);
+}
+#[test]
+fn e0005_description_file() {
+    let rendered = errors("e0005-description-file", &[Code::E0005]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0005
+
+      × description file `./architect.md` not found
+       ╭─[architect.yaml:5:22]
+     4 │ status: approved
+     5 │ description: { file: ./architect.md }
+       ·                      ───────┬──────
+       ·                             ╰── path relative to the element file
+       ╰────
+    "#);
+}
+#[test]
+fn e0006_invalid_id() {
+    let rendered = errors(
+        "e0006-invalid-id",
+        &[Code::E0006, Code::E0006, Code::E0006, Code::E0006],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0006
+
+      × invalid id `Design_Document`
+       ╭─[design.yaml:2:5]
+     1 │ kind: work_product
+     2 │ id: Design_Document
+       ·     ───────┬───────
+       ·            ╰── ids use lowercase letters, digits and `-`
+     3 │ name: Design Document
+       ╰────
+      help: rename the element, for example `design-review`
+    vogon::E0006
+
+      × invalid reference `Lead Architect`
+       ╭─[design.yaml:5:8]
+     4 │ status: approved
+     5 │ owner: Lead Architect
+       ·        ───────┬──────
+       ·               ╰── ids use lowercase letters, digits and `-`
+     6 │ description: The design.
+       ╰────
+      help: write `id`, or `alias:id` for an element of a dependency
+    vogon::E0006
+
+      × invalid reference `corp:`
+       ╭─[design.yaml:7:12]
+     6 │ description: The design.
+     7 │ guidance: ["corp:", "a:b:c"]
+       ·            ───┬───
+       ·               ╰── ids use lowercase letters, digits and `-`
+       ╰────
+      help: write `id`, or `alias:id` for an element of a dependency
+    vogon::E0006
+
+      × invalid reference `a:b:c`
+       ╭─[design.yaml:7:21]
+     6 │ description: The design.
+     7 │ guidance: ["corp:", "a:b:c"]
+       ·                     ───┬───
+       ·                        ╰── ids use lowercase letters, digits and `-`
+       ╰────
+      help: write `id`, or `alias:id` for an element of a dependency
+    "#);
+}
+#[test]
+fn e0101_unresolved_reference() {
+    let rendered = errors(
+        "e0101-unresolved-reference",
+        &[Code::E0101, Code::E0101, Code::E0101],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0101
+
+      × unresolved reference `write-plan`
+        ╭─[review.yaml:12:52]
+     11 │ after: []
+     12 │ feedback: [{ condition: "Données incomplètes", to: write-plan }]
+        ·                                                    ─────┬────
+        ·                                                         ╰── no element `write-plan` in this workspace
+     13 │ rework: []
+        ╰────
+      help: declare a task with this id, or fix the reference
+    vogon::E0101
+
+      × unresolved reference `reviewer`
+        ╭─[review.yaml:15:28]
+     14 │ responsibilities:
+     15 │   responsible: [architect, reviewer]
+        ·                            ────┬───
+        ·                                ╰── no element `reviewer` in this workspace
+     16 │   accountable: quality-manager
+        ╰────
+      help: declare a role with this id, or fix the reference
+    vogon::E0101
+
+      × unresolved reference `quality-manager`
+        ╭─[review.yaml:16:16]
+     15 │   responsible: [architect, reviewer]
+     16 │   accountable: quality-manager
+        ·                ───────┬───────
+        ·                       ╰── no element `quality-manager` in this workspace
+     17 │ guidance: []
+        ╰────
+      help: declare a role with this id, or fix the reference
+    "#);
+}
+#[test]
+fn e0102_duplicate_id() {
+    let rendered = errors("e0102-duplicate-id", &[Code::E0102]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0102
+
+      × duplicate id `architect`
+       ╭─[lead.yaml:2:5]
+     1 │ kind: role
+     2 │ id: architect
+       ·     ────┬────
+       ·         ╰── already used by another element
+     3 │ name: Lead Architect
+       ╰────
+      help: `architect` is first defined at architect.yaml:2:5; ids are unique in
+            a workspace
+    "#);
+}
+#[test]
+fn e0103_wrong_kind() {
+    let rendered = errors("e0103-wrong-kind", &[Code::E0103, Code::E0103]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0103
+
+      × `design` is a work product, expected a role
+       ╭─[design.yaml:5:8]
+     4 │ status: approved
+     5 │ owner: design
+       ·        ───┬──
+       ·           ╰── expected a role
+     6 │ description: The design.
+       ╰────
+      help: `design` is defined at design.yaml:2:5
+    vogon::E0103
+
+      × `architect` is a role, expected a guidance
+       ╭─[design.yaml:7:12]
+     6 │ description: The design.
+     7 │ guidance: [architect]
+       ·            ────┬────
+       ·                ╰── expected a guidance
+       ╰────
+      help: `architect` is defined at architect.yaml:2:5
+    "#);
+}
+#[test]
+fn e0104_several_parents() {
+    let rendered = errors("e0104-several-parents", &[Code::E0104, Code::E0104]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0104
+
+      × `write` is listed twice in `phase`
+       ╭─[phase.yaml:7:19]
+     6 │ description: A phase.
+     7 │ contains: [write, write]
+       ·                   ──┬──
+       ·                     ╰── listed again
+     8 │ after: []
+       ╰────
+      help: a task or an activity belongs to exactly one parent; remove one of the
+            entries
+    vogon::E0104
+
+      × `write` is contained by both `phase` and `process`
+       ╭─[process.yaml:7:19]
+     6 │ description: A process.
+     7 │ contains: [phase, write]
+       ·                   ──┬──
+       ·                     ╰── second parent
+       ╰────
+      help: a task or an activity belongs to exactly one parent; remove one of the
+            entries
+    "#);
+}
+#[test]
+fn e0105_unknown_alias() {
+    let rendered = errors("e0105-unknown-alias", &[Code::E0105, Code::E0105]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0105
+
+      × unknown dependency alias `corp`
+       ╭─[process.yaml:7:10]
+     6 │ description: Extends a process of an undeclared dependency.
+     7 │ extends: corp:software-development
+       ·          ────────────┬────────────
+       ·                      ╰── not declared in the manifest
+     8 │ tailoring:
+       ╰────
+      help: declare `corp` under `dependencies` in `vogon.yaml`, or fix the
+            reference
+    vogon::E0105
+
+      × unknown dependency alias `corp`
+       ╭─[process.yaml:9:13]
+     8 │ tailoring:
+     9 │   - remove: corp:security-audit
+       ·             ─────────┬─────────
+       ·                      ╰── not declared in the manifest
+       ╰────
+      help: declare `corp` under `dependencies` in `vogon.yaml`, or fix the
+            reference
+    "#);
+}
+
+#[test]
+fn valid_workspace_loads_without_diagnostics() {
+    let loaded = load("valid");
+    assert_eq!(render(&loaded), "");
+    let workspace = loaded.workspace.expect("no error");
+    assert_eq!(workspace.manifest.name, "acme-processes");
+    assert_eq!(workspace.elements.len(), 13);
+}
+
+#[test]
+fn valid_workspace_reads_description_files() {
+    let workspace = load("valid").workspace.unwrap();
+    let template = workspace
+        .elements
+        .values()
+        .find(|e| e.id().as_str() == "design-template");
+    let Some(Element::Guidance(template)) = template else {
+        panic!("design-template is a guidance");
+    };
+    let Description::File { content, .. } = &template.common.description else {
+        panic!("description is a file");
+    };
+    assert!(content.starts_with("# Design document\n"));
+}
+
+#[test]
+fn valid_workspace_keeps_tailoring_operations_in_order() {
+    let workspace = load("valid").workspace.unwrap();
+    let process = workspace
+        .elements
+        .values()
+        .find(|e| e.id().as_str() == "project-x-development");
+    let Some(Element::Process(process)) = process else {
+        panic!("project-x-development is a process");
+    };
+    let Structure::Extends { base, tailoring } = &process.structure else {
+        panic!("the process extends another one");
+    };
+    assert_eq!(base.target.to_string(), "corp:software-development");
+    assert!(matches!(base.target, Target::External { .. }));
+    let operations: Vec<&str> = tailoring
+        .iter()
+        .map(|op| match op {
+            TailoringOperation::Add { .. } => "add",
+            TailoringOperation::Remove { .. } => "remove",
+            TailoringOperation::Replace { .. } => "replace",
+            TailoringOperation::Override { .. } => "override",
+        })
+        .collect();
+    assert_eq!(operations, ["remove", "add", "override", "replace"]);
+}
+
+#[test]
+fn locations_are_in_characters_after_non_ascii_text() {
+    let loaded = load("e0101-unresolved-reference");
+    let label = loaded.diagnostics[0].label().expect("located");
+    let file = loaded.sources.get(label.span.source);
+    assert_eq!(
+        &file.text()[label.span.offset..][..label.span.len],
+        "write-plan"
+    );
+    assert_eq!(loaded.sources.position(label.span), "review.yaml:12:52");
+}
+
+#[test]
+fn deny_warnings_leaves_a_valid_workspace_valid() {
+    let loaded = check(
+        &fixture("valid"),
+        CheckOptions {
+            deny_warnings: true,
+        },
+    )
+    .unwrap();
+    assert!(loaded.diagnostics.is_empty());
+    assert!(loaded.workspace.is_some());
+}
+
+fn workspace(files: &[(&str, &[u8])]) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    for (name, content) in files {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    dir
+}
+
+const MANIFEST: &[u8] = b"vogon: 1
+name: tmp
+responsibility_model: raci
+sources: [\"**/*.yaml\", \"roles/*.yaml\", \"roles/*.yaml\"]
+";
+
+#[test]
+fn files_matched_by_several_patterns_are_loaded_once() {
+    let dir = workspace(&[
+        ("vogon.yaml", MANIFEST),
+        (
+            "roles/architect.yaml",
+            b"kind: role\nid: architect\nname: A\nstatus: draft\ndescription: A.\n",
+        ),
+    ]);
+    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    assert_eq!(loaded.diagnostics, []);
+    assert_eq!(loaded.workspace.unwrap().elements.len(), 1);
+}
+
+#[test]
+fn non_utf8_element_file_is_a_syntax_error() {
+    let dir = workspace(&[
+        ("vogon.yaml", MANIFEST),
+        ("roles/bad.yaml", b"kind: \xff\n"),
+    ]);
+    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0003]);
+    assert_eq!(
+        loaded.diagnostics[0].message(),
+        "`roles/bad.yaml` is not valid UTF-8"
+    );
+}
+
+#[test]
+fn sources_matching_nothing_give_an_empty_workspace() {
+    let dir = workspace(&[("vogon.yaml", MANIFEST)]);
+    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    assert_eq!(loaded.diagnostics, []);
+    assert!(loaded.workspace.unwrap().elements.is_empty());
+}

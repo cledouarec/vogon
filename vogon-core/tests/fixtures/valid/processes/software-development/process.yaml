@@ -1,0 +1,7 @@
+kind: process
+id: software-development
+name: Software Development Process
+status: draft
+owner: quality-manager
+description: From requirements to a released product.
+contains: [design-phase]

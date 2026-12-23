@@ -1,0 +1,16 @@
+kind: task
+id: tdd-cycle
+name: Test-driven development cycle
+status: draft
+description: Red, green, refactor.
+inputs: [design-document]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [developer]
+  accountable: developer
+guidance: []

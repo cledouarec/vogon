@@ -1,0 +1,9 @@
+kind: process
+id: both
+name: Both
+status: draft
+owner: architect
+description: Contains and extends.
+contains: []
+extends: base
+tailoring: []

@@ -1,0 +1,16 @@
+kind: process
+id: tailored
+name: Tailored
+status: draft
+owner: architect
+description: Invalid combinations of keys in tailoring operations.
+extends: base
+tailoring:
+  - remove: a
+    replace: b
+  - add: c
+    to: d
+  - replace: e
+    with: f
+    set: { name: x }
+  - to: g

@@ -54,7 +54,8 @@ cargo fmt --all -- --check
 
 ```
 vogon-core/      # Library crate (all the logic)
-└── src/
+├── src/
+└── tests/       # Fixture workspaces and inline snapshot tests of the diagnostics
 
 vogon-cli/       # Binary crate (`vogon` command-line interface only)
 ├── src/
@@ -92,6 +93,17 @@ The changelog and the releases are generated from these prefixes by
 - Every bug fix comes with a test that fails without the fix.
 - Every diagnostic code is covered by at least one test that triggers it.
 - Do not weaken a test or silence a warning to make the CI pass.
+
+Diagnostics are tested with inline [insta](https://insta.rs/) snapshots in
+`vogon-core/tests/fixtures.rs`, on fixture workspaces in
+`vogon-core/tests/fixtures/`, one fixture per diagnostic code at least. The
+expected output is written in the test itself; no snapshot file is stored.
+After a change to a diagnostic, review the new output before accepting it:
+
+```bash
+cargo install cargo-insta
+cargo insta test --review
+```
 
 ## Code of Conduct
 

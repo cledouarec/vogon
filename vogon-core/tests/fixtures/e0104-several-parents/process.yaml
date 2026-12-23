@@ -1,0 +1,7 @@
+kind: process
+id: process
+name: Process
+status: draft
+owner: architect
+description: A process.
+contains: [phase, write]

@@ -1,0 +1,6 @@
+kind: work_product
+id: design-review-report
+name: Design Review Report
+status: review
+owner: quality-manager
+description: Findings of the design review.

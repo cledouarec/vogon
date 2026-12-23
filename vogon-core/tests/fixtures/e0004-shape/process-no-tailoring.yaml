@@ -1,0 +1,7 @@
+kind: process
+id: no-tailoring
+name: No tailoring
+status: draft
+owner: architect
+description: Extends without tailoring.
+extends: base

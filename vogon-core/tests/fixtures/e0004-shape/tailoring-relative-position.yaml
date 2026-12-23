@@ -1,0 +1,11 @@
+kind: process
+id: tailored-relative-position
+name: Tailored
+status: draft
+owner: architect
+description: Two relative positions.
+extends: base
+tailoring:
+  - add: j
+    to: k
+    position: { before: l, following: m }

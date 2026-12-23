@@ -1,0 +1,25 @@
+kind: task
+id: review-design
+name: Revue de conception
+status: review
+description: |
+  Vérifier que la conception couvre toutes les exigences
+  et respecte les règles d'architecture.
+inputs: [design-document]
+outputs: [design-review-report]
+entry_criteria:
+  - The design document is complete.
+exit_criteria:
+  - The review report is approved by the accountable role.
+after: [write-design]
+feedback: []
+rework:
+  - to: write-design
+    condition: The review rejects the design.
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+  support: [developer]
+  consulted: []
+  informed: [developer]
+guidance: []

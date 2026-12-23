@@ -1,0 +1,10 @@
+kind: process
+id: tailored-override
+name: Tailored
+status: draft
+owner: architect
+description: Field that cannot be overridden.
+extends: base
+tailoring:
+  - override: n
+    set: { identifier: o }
