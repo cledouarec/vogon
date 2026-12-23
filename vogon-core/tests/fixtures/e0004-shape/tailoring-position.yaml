@@ -1,0 +1,11 @@
+kind: process
+id: tailored-position
+name: Tailored
+status: draft
+owner: architect
+description: Unknown position.
+extends: base
+tailoring:
+  - add: h
+    to: i
+    position: middle

@@ -1,0 +1,8 @@
+kind: activity
+id: phase
+name: Phase
+status: draft
+level: phase
+description: A phase.
+contains: [write, write]
+after: []

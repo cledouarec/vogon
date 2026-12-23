@@ -1,0 +1,4 @@
+kind: role
+id: developer
+status: approved
+description: Writes the code.

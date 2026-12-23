@@ -1,0 +1,17 @@
+# Tâche de revue : les accents précèdent les références.
+kind: task
+id: review-design
+name: Revue de conception
+status: review
+description: Vérifier la conception.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: [{ condition: "Données incomplètes", to: write-plan }]
+rework: []
+responsibilities:
+  responsible: [architect, reviewer]
+  accountable: quality-manager
+guidance: []

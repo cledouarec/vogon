@@ -1,0 +1,5 @@
+kind: role
+id: tester
+name: Tester
+status: done
+description: Tests.

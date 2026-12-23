@@ -1,0 +1,8 @@
+kind: role
+id: tester
+name: Tester
+status: draft
+description: Tests.
+---
+kind: role
+id: other

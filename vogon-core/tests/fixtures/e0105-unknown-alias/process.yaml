@@ -1,0 +1,9 @@
+kind: process
+id: tailored
+name: Tailored
+status: draft
+owner: architect
+description: Extends a process of an undeclared dependency.
+extends: corp:software-development
+tailoring:
+  - remove: corp:security-audit

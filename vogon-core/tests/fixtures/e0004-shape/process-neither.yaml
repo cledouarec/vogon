@@ -1,0 +1,6 @@
+kind: process
+id: neither
+name: Neither
+status: draft
+owner: architect
+description: Neither contains nor extends.

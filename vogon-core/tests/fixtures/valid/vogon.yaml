@@ -1,0 +1,14 @@
+vogon: 1
+name: acme-processes
+responsibility_model: rasic
+sources:
+  - "roles/**/*.yaml"
+  - "work-products/**/*.yaml"
+  - "guidance/**/*.yaml"
+  - "processes/**/*.yaml"
+dependencies:
+  corp:
+    path: ../dependency
+lints:
+  W0202: allow
+  W0101: deny

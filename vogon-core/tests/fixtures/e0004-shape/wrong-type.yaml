@@ -1,0 +1,6 @@
+kind: work_product
+id: design
+name: Design
+status: approved
+owner: [architect, developer]
+description: The design.

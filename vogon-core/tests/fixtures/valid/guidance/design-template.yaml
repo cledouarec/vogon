@@ -1,0 +1,6 @@
+kind: guidance
+id: design-template
+name: Design Document Template
+status: approved
+guidance_type: template
+description: { file: ./design-template.md }

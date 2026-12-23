@@ -1,0 +1,17 @@
+kind: process
+id: project-x-development
+name: Project X Development Process
+status: draft
+owner: quality-manager
+description: The corporate process, tailored for project X.
+extends: corp:software-development
+tailoring:
+  - remove: corp:security-audit
+  - add: write-threat-model
+    to: corp:design-phase
+    position: { before: corp:review-design }
+  - override: corp:review-design
+    set:
+      after: [write-threat-model]
+  - replace: corp:unit-testing
+    with: tdd-cycle

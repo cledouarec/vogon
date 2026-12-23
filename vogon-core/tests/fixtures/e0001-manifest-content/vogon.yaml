@@ -1,0 +1,11 @@
+vogon: 1
+name: fixture
+responsibility_model: rasic
+sources:
+  - "roles/[a-z.yaml"
+dependencies:
+  Corp:
+    path: ../corp
+lints:
+  E0101: allow
+  W9999: deny

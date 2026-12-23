@@ -1,0 +1,7 @@
+# Rôle défini par la direction qualité.
+kind: role
+id: quality-manager
+name: Responsable qualité
+status: approved
+description: Garantit la conformité des livrables.
+tags: [qualité]

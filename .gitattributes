@@ -1,0 +1,6 @@
+# Fixtures and snapshots hold byte offsets and line endings: keep them LF on
+# every platform.
+*.yaml text eol=lf
+*.md text eol=lf
+# Inline snapshots in the tests hold line endings too.
+*.rs text eol=lf

@@ -1,0 +1,7 @@
+base: &base
+  status: draft
+kind: role
+id: reviewer
+name: Reviewer
+<<: *base
+description: Merge keys are rejected.
