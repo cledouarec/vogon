@@ -4,8 +4,10 @@
 //! element of the expected kind. References to dependencies (`alias:id`) and
 //! tailoring operations are left to the resolution of tailored processes.
 
+mod flow;
 mod responsibilities;
 mod status;
+mod tree;
 
 use crate::diagnostic::Diagnostic;
 use crate::model::Workspace;
@@ -14,4 +16,6 @@ use crate::model::Workspace;
 pub(crate) fn validate(workspace: &Workspace, diagnostics: &mut Vec<Diagnostic>) {
     responsibilities::check(workspace, diagnostics);
     status::check(workspace, diagnostics);
+    let tree = tree::Tree::new(&workspace.elements);
+    flow::check(workspace, &tree, diagnostics);
 }

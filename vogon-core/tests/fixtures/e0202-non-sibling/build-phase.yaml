@@ -1,0 +1,8 @@
+kind: activity
+id: build-phase
+name: build-phase
+status: draft
+level: phase
+description: The build-phase.
+contains: [write-code]
+after: [write-design]

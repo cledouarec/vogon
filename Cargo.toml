@@ -43,6 +43,7 @@ tracing-subscriber = { version = "0.3.24", default-features = false, features = 
 assert_cmd = "2.2.2"
 insta = "1.49.0"
 predicates = "3.1.4"
+proptest = "1.12.0"
 tempfile = "3.27.0"
 
 [profile.release]

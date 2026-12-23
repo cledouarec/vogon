@@ -1,0 +1,16 @@
+kind: task
+id: review-plan
+name: review-plan
+status: draft
+description: Perform review-plan.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: [draft-plan]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+guidance: []

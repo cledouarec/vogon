@@ -1,0 +1,8 @@
+kind: activity
+id: design-phase
+name: design-phase
+status: draft
+level: phase
+description: The design-phase.
+contains: [write-design]
+after: []
