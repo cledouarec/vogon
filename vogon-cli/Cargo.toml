@@ -15,7 +15,11 @@ path = "src/main.rs"
 
 [dependencies]
 clap.workspace = true
+miette.workspace = true
+serde_json.workspace = true
+vogon-core.workspace = true
 
 [dev-dependencies]
 assert_cmd.workspace = true
 predicates.workspace = true
+tempfile.workspace = true
