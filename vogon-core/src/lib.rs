@@ -14,12 +14,14 @@ pub mod diagnostic;
 mod load;
 pub mod model;
 mod raw;
+mod schema;
 pub mod source;
 
 use std::path::Path;
 
 pub use diagnostic::{Code, Diagnostic, Level};
 pub use load::{FORMAT_VERSION, LoadError, Loaded, MANIFEST, load};
+pub use schema::element_schema;
 
 /// Options of [`check`].
 #[derive(Debug, Clone, Copy, Default)]
