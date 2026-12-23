@@ -1,0 +1,16 @@
+kind: task
+id: write-design
+name: write-design
+status: draft
+description: Perform write-design.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+guidance: []

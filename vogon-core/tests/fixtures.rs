@@ -683,6 +683,66 @@ fn w0401_deprecated_reference() {
       help: reference the element that replaces it, or remove the reference
     "#);
 }
+#[test]
+fn e0201_cycle() {
+    let rendered = errors("e0201-cycle", &[Code::E0201, Code::E0201]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0201
+
+      × cycle in forward links: `approve-plan` is after `review-plan`, which is
+      │ after `draft-plan`, which is after `approve-plan`
+        ╭─[approve-plan.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [review-plan]
+        ·         ─────┬─────
+        ·              ╰── first link of the cycle
+     11 │ feedback: []
+        ╰────
+      help: forward links must be acyclic; remove one of the `after` links of the
+            cycle
+    vogon::E0201
+
+      × cycle in forward links: `self-check` is after itself
+        ╭─[self-check.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [self-check]
+        ·         ─────┬────
+        ·              ╰── first link of the cycle
+     11 │ feedback: []
+        ╰────
+      help: forward links must be acyclic; remove one of the `after` links of the
+            cycle
+    "#);
+}
+#[test]
+fn e0202_non_sibling() {
+    let rendered = errors("e0202-non-sibling", &[Code::E0202, Code::E0202]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0202
+
+      × `build-phase` and `write-design` are not siblings
+       ╭─[build-phase.yaml:8:9]
+     7 │ contains: [write-code]
+     8 │ after: [write-design]
+       ·         ──────┬─────
+       ·               ╰── not contained by `delivery`
+       ╰────
+      help: `after` only links elements contained by the same parent; order their
+            ancestors instead
+    vogon::E0202
+
+      × `write-code` and `write-design` are not siblings
+        ╭─[write-code.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [write-design]
+        ·         ──────┬─────
+        ·               ╰── not contained by `build-phase`
+     11 │ feedback: []
+        ╰────
+      help: `after` only links elements contained by the same parent; order their
+            ancestors instead
+    "#);
+}
 
 #[test]
 fn valid_workspace_loads_without_diagnostics() {

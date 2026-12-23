@@ -1,0 +1,16 @@
+kind: task
+id: write-code
+name: write-code
+status: draft
+description: Perform write-code.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: [write-design]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+guidance: []
