@@ -341,7 +341,9 @@ Every element has a status: `draft`, `review`, `approved` or `deprecated`.
 Vogon does not store versions: Git does.
 
 - An `approved` element referencing a `draft` or `review` element is an error.
-- Referencing a `deprecated` element is a warning.
+  Every reference counts, including the children listed in `contains`.
+- Referencing a `deprecated` element is a warning, whatever the status of the
+  referencing element.
 
 ## Reuse and Tailoring
 
