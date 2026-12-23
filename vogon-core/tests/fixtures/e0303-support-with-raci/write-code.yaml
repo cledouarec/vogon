@@ -1,0 +1,17 @@
+kind: task
+id: write-code
+name: Write the code
+status: draft
+description: Implement the design.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [developer]
+  accountable: architect
+  support: [tester]
+guidance: []

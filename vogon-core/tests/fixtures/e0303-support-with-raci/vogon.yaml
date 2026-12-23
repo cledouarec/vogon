@@ -1,0 +1,6 @@
+vogon: 1
+name: fixture
+responsibility_model: raci
+sources: ["**/*.yaml"]
+lints:
+  W0102: allow

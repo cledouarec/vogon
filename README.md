@@ -332,7 +332,8 @@ Rules:
 - At least one `responsible` role.
 - Exactly one `accountable` role. The field holds a single role, so writing two
   is a format error, not a validation rule.
-- A role holds at most one letter on a given task.
+- A role holds at most one letter on a given task: the accountable role is not
+  also responsible, and a role is not listed twice under the same letter.
 
 ## Status
 

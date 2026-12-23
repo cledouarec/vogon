@@ -1,0 +1,5 @@
+kind: role
+id: architect
+name: Architect
+status: draft
+description: Owns the design.

@@ -13,5 +13,5 @@ feedback: []
 rework: []
 responsibilities:
   responsible: [architect]
-  accountable: architect
+  accountable: quality-manager
 guidance: [design-template]
