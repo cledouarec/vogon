@@ -1,12 +1,15 @@
-//! Containment tree of the workspace: the parent of each task and activity.
+//! Containment tree of the workspace: the parent of each task and activity,
+//! and the elements placed by tailoring operations.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Element, Id, Kind, Process, Reference, Structure, Target};
+use crate::model::{Element, Id, Kind, Process, Reference, Structure, TailoringOperation, Target};
 
 /// Parents of the tasks and activities of the workspace.
 pub(super) struct Tree<'a> {
+    elements: &'a BTreeMap<Id, Element>,
     parents: BTreeMap<&'a Id, &'a Id>,
+    tailored: BTreeSet<&'a Id>,
 }
 
 impl<'a> Tree<'a> {
@@ -18,12 +21,49 @@ impl<'a> Tree<'a> {
                 parents.entry(child).or_insert(element.id());
             }
         }
-        Self { parents }
+        let mut tree = Self {
+            elements,
+            parents,
+            tailored: BTreeSet::new(),
+        };
+        tree.tailored = tree.descendants(tailoring_roots(elements));
+        tree
     }
 
     /// Activity or process listing `id` in its `contains`, if any.
     pub(super) fn parent(&self, id: &Id) -> Option<&'a Id> {
         self.parents.get(id).copied()
+    }
+
+    /// Whether `id` is placed into a base process by a tailoring operation,
+    /// directly or through one of its ancestors. Its position in the flow
+    /// is known once the tailored process is resolved.
+    pub(super) fn is_tailored(&self, id: &Id) -> bool {
+        self.tailored.contains(id)
+    }
+
+    /// `id` and every task and activity below it. Terminates on a
+    /// containment cycle, which only exists outside processes.
+    pub(super) fn descendants(&self, roots: impl IntoIterator<Item = &'a Id>) -> BTreeSet<&'a Id> {
+        let mut seen = BTreeSet::new();
+        let mut stack: Vec<&Id> = roots.into_iter().collect();
+        while let Some(id) = stack.pop() {
+            if seen.insert(id)
+                && let Some(element) = self.elements.get(id)
+            {
+                stack.extend(local_nodes(self.elements, children(element)));
+            }
+        }
+        seen
+    }
+
+    /// The tasks of `id`: itself if it is a task, the tasks below it if it
+    /// is an activity.
+    pub(super) fn tasks_of(&self, id: &'a Id) -> impl Iterator<Item = &'a Id> {
+        let elements = self.elements;
+        self.descendants([id])
+            .into_iter()
+            .filter(move |id| matches!(elements.get(*id), Some(Element::Task(_))))
     }
 }
 
@@ -38,6 +78,31 @@ fn children(element: &Element) -> &[Reference] {
         }) => children,
         _ => &[],
     }
+}
+
+/// Local tasks and activities that tailoring operations place into a base
+/// process: `add`, `replace ... with`, and `contains` set by `override`.
+fn tailoring_roots(elements: &BTreeMap<Id, Element>) -> Vec<&Id> {
+    let mut roots = Vec::new();
+    for element in elements.values() {
+        let Element::Process(Process {
+            structure: Structure::Extends { tailoring, .. },
+            ..
+        }) = element
+        else {
+            continue;
+        };
+        for operation in tailoring {
+            let placed: &[Reference] = match operation {
+                TailoringOperation::Add { element, .. } => std::slice::from_ref(element),
+                TailoringOperation::Replace { with, .. } => std::slice::from_ref(with),
+                TailoringOperation::Override { set, .. } => set.contains.as_deref().unwrap_or(&[]),
+                TailoringOperation::Remove { .. } => &[],
+            };
+            roots.extend(local_nodes(elements, placed));
+        }
+    }
+    roots
 }
 
 /// Local references designating a task or an activity.

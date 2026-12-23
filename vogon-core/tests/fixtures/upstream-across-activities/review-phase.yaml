@@ -1,0 +1,8 @@
+kind: activity
+id: review-phase
+name: review-phase
+status: draft
+level: phase
+description: The review-phase.
+contains: [review-design]
+after: [design-phase]
