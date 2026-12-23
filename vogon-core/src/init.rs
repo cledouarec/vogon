@@ -101,7 +101,7 @@ mod tests {
         let path = init(&dir).unwrap();
         assert_eq!(path, dir.join(MANIFEST));
 
-        let loaded = load(&dir).unwrap();
+        let loaded = load(&path).unwrap();
         assert_eq!(loaded.diagnostics, []);
         let workspace = loaded.workspace.unwrap();
         assert_eq!(workspace.manifest.name, "acme #1");

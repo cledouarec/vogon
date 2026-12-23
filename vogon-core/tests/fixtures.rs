@@ -16,7 +16,7 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn load(name: &str) -> Loaded {
-    check(&fixture(name), CheckOptions::default()).expect("fixture is readable")
+    check(&fixture(name).join("vogon.yaml"), CheckOptions::default()).expect("fixture is readable")
 }
 
 fn render(loaded: &Loaded) -> String {
@@ -624,7 +624,7 @@ fn locations_are_in_characters_after_non_ascii_text() {
 #[test]
 fn deny_warnings_leaves_a_valid_workspace_valid() {
     let loaded = check(
-        &fixture("valid"),
+        &fixture("valid").join("vogon.yaml"),
         CheckOptions {
             deny_warnings: true,
         },
@@ -659,7 +659,7 @@ fn files_matched_by_several_patterns_are_loaded_once() {
             b"kind: role\nid: architect\nname: A\nstatus: draft\ndescription: A.\n",
         ),
     ]);
-    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
     assert_eq!(loaded.diagnostics, []);
     assert_eq!(loaded.workspace.unwrap().elements.len(), 1);
 }
@@ -670,7 +670,7 @@ fn non_utf8_element_file_is_a_syntax_error() {
         ("vogon.yaml", MANIFEST),
         ("roles/bad.yaml", b"kind: \xff\n"),
     ]);
-    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
     let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
     assert_eq!(codes, [Code::E0003]);
     assert_eq!(
@@ -682,7 +682,46 @@ fn non_utf8_element_file_is_a_syntax_error() {
 #[test]
 fn sources_matching_nothing_give_an_empty_workspace() {
     let dir = workspace(&[("vogon.yaml", MANIFEST)]);
-    let loaded = check(dir.path(), CheckOptions::default()).unwrap();
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
     assert_eq!(loaded.diagnostics, []);
     assert!(loaded.workspace.unwrap().elements.is_empty());
+}
+
+#[test]
+fn manifest_can_have_any_name_and_sources_are_relative_to_it() {
+    let dir = workspace(&[
+        (
+            "processes/acme.yaml",
+            b"vogon: 1\nname: acme\nresponsibility_model: raci\nsources: [\"roles/*.yaml\"]\n",
+        ),
+        (
+            "processes/roles/architect.yaml",
+            b"kind: role\nid: architect\nname: A\nstatus: draft\ndescription: A.\n",
+        ),
+        (
+            "roles/ignored.yaml",
+            b"kind: role\nid: ignored\nname: I\nstatus: draft\ndescription: I.\n",
+        ),
+    ]);
+    let loaded = check(
+        &dir.path().join("processes/acme.yaml"),
+        CheckOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(loaded.diagnostics, []);
+    let workspace = loaded.workspace.unwrap();
+    assert_eq!(workspace.manifest.name, "acme");
+    assert_eq!(workspace.elements.len(), 1);
+}
+
+#[test]
+fn missing_manifest_is_reported_by_its_name() {
+    let dir = workspace(&[]);
+    let loaded = check(&dir.path().join("acme.yaml"), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0001]);
+    assert_eq!(
+        loaded.diagnostics[0].message(),
+        "manifest `acme.yaml` not found"
+    );
 }

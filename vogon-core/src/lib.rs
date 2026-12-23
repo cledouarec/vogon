@@ -32,10 +32,10 @@ pub struct CheckOptions {
     pub deny_warnings: bool,
 }
 
-/// Loads the workspace in `root` and applies the lint configuration of its
-/// manifest to the diagnostics.
-pub fn check(root: &Path, options: CheckOptions) -> Result<Loaded, LoadError> {
-    let mut loaded = load(root)?;
+/// Loads the workspace of the manifest file `manifest` and applies its lint
+/// configuration to the diagnostics.
+pub fn check(manifest: &Path, options: CheckOptions) -> Result<Loaded, LoadError> {
+    let mut loaded = load(manifest)?;
     loaded.diagnostics = loaded.lints.apply(
         std::mem::take(&mut loaded.diagnostics),
         options.deny_warnings,

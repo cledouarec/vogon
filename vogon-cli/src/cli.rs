@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use miette::{GraphicalReportHandler, GraphicalTheme};
-use vogon_core::{CheckOptions, diagnostic};
+use vogon_core::{CheckOptions, MANIFEST, diagnostic};
 
 /// Process-as-code: check your processes and generate their documentation.
 #[derive(Debug, Parser)]
@@ -24,8 +24,11 @@ enum Command {
         #[arg(default_value = ".")]
         dir: PathBuf,
     },
-    /// Load and validate the workspace of the current directory.
+    /// Load and validate a workspace.
     Check {
+        /// Manifest of the workspace.
+        #[arg(short, long, value_name = "FILE", default_value = MANIFEST)]
+        config: PathBuf,
         /// Report every warning as an error.
         #[arg(long)]
         deny_warnings: bool,
@@ -44,7 +47,10 @@ pub fn run() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
         Command::Init { dir } => init(&dir),
-        Command::Check { deny_warnings } => check(deny_warnings),
+        Command::Check {
+            config,
+            deny_warnings,
+        } => check(&config, deny_warnings),
         Command::Schema => schema(),
     }
 }
@@ -62,15 +68,8 @@ fn init(dir: &Path) -> ExitCode {
     }
 }
 
-fn check(deny_warnings: bool) -> ExitCode {
-    let root = match std::env::current_dir() {
-        Ok(root) => root,
-        Err(e) => {
-            eprintln!("error: cannot read the current directory: {e}");
-            return ExitCode::from(EXIT_FAILURE);
-        }
-    };
-    let loaded = match vogon_core::check(&root, CheckOptions { deny_warnings }) {
+fn check(config: &Path, deny_warnings: bool) -> ExitCode {
+    let loaded = match vogon_core::check(config, CheckOptions { deny_warnings }) {
         Ok(loaded) => loaded,
         Err(e) => {
             eprintln!("error: {e}");

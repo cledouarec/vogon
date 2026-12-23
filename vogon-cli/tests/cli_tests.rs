@@ -85,6 +85,32 @@ fn check_without_manifest_reports_e0001() {
 }
 
 #[test]
+fn check_reads_the_manifest_given_with_config() {
+    for flag in ["-c", "--config"] {
+        vogon()
+            .args(["check", flag])
+            .arg(fixture("valid").join("vogon.yaml"))
+            .assert()
+            .success()
+            .stderr(predicate::str::diff(
+                "checked `acme-processes`: 13 elements, 0 warnings\n",
+            ));
+    }
+}
+
+#[test]
+fn check_with_a_missing_config_reports_e0001() {
+    let dir = tempfile::tempdir().unwrap();
+    vogon()
+        .args(["check", "--config"])
+        .arg(dir.path().join("acme.yaml"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("vogon::E0001"))
+        .stderr(predicate::str::contains("manifest `acme.yaml` not found"));
+}
+
+#[test]
 fn init_creates_a_workspace_that_checks() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().join("processes");
