@@ -1,0 +1,5 @@
+kind: role
+id: design-authority
+name: Design Authority
+status: deprecated
+description: Replaced by the quality manager.

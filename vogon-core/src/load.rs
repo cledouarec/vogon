@@ -986,7 +986,7 @@ fn level_of(raw: RawActivityLevel) -> ActivityLevel {
 
 /// What a reference must designate.
 #[derive(Clone, Copy)]
-enum Expect {
+pub(crate) enum Expect {
     /// A local reference must resolve to one of these kinds.
     Kinds(&'static [Kind]),
     /// Resolved later (tailoring of a base process): only the alias is checked.
@@ -1001,7 +1001,7 @@ const NODE: Expect = Expect::Kinds(&[Kind::Task, Kind::Activity]);
 const PROCESS: Expect = Expect::Kinds(&[Kind::Process]);
 
 /// Calls `f` on every reference of an element, with what it must designate.
-fn visit_references(element: &Element, f: &mut impl FnMut(&Reference, Expect)) {
+pub(crate) fn visit_references(element: &Element, f: &mut impl FnMut(&Reference, Expect)) {
     fn all(refs: &[Reference], expect: Expect, f: &mut impl FnMut(&Reference, Expect)) {
         refs.iter().for_each(|r| f(r, expect));
     }

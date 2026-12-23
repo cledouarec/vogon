@@ -1,0 +1,5 @@
+kind: role
+id: quality-manager
+name: Quality Manager
+status: review
+description: Ensures the deliverables comply with the rules.

@@ -5,6 +5,7 @@
 //! tailoring operations are left to the resolution of tailored processes.
 
 mod responsibilities;
+mod status;
 
 use crate::diagnostic::Diagnostic;
 use crate::model::Workspace;
@@ -12,4 +13,5 @@ use crate::model::Workspace;
 /// Appends the diagnostics of every semantic rule.
 pub(crate) fn validate(workspace: &Workspace, diagnostics: &mut Vec<Diagnostic>) {
     responsibilities::check(workspace, diagnostics);
+    status::check(workspace, diagnostics);
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use miette::{GraphicalReportHandler, GraphicalTheme};
 use vogon_core::model::{Description, Element, Structure, TailoringOperation, Target};
-use vogon_core::{CheckOptions, Code, Loaded, check, diagnostic};
+use vogon_core::{CheckOptions, Code, Level, Loaded, check, diagnostic};
 
 fn fixture(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -33,6 +33,21 @@ fn errors(dir: &str, codes: &[Code]) -> String {
     let found: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
     assert_eq!(found, codes);
     assert!(loaded.workspace.is_none());
+    render(&loaded)
+}
+
+/// Like [`errors`] for warnings only: the workspace is still usable.
+fn warnings(dir: &str, codes: &[Code]) -> String {
+    let loaded = load(dir);
+    let found: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(found, codes);
+    assert!(
+        loaded
+            .diagnostics
+            .iter()
+            .all(|d| d.level() == Level::Warning)
+    );
+    assert!(loaded.workspace.is_some());
     render(&loaded)
 }
 
@@ -617,6 +632,55 @@ fn e0303_support_with_raci() {
         ╰────
       help: move these roles to `responsible` or `consulted`, or select
             `responsibility_model: rasic` in the manifest
+    "#);
+}
+#[test]
+fn e0401_approved_references_draft() {
+    let rendered = errors(
+        "e0401-approved-references-draft",
+        &[Code::E0401, Code::E0401],
+    );
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0401
+
+      × approved `write-design` references `architect`, which is a draft
+        ╭─[write-design.yaml:14:17]
+     13 │ responsibilities:
+     14 │   responsible: [architect]
+        ·                 ────┬────
+        ·                     ╰── `architect` is not approved
+     15 │   accountable: quality-manager
+        ╰────
+      help: approve `architect` first, or move `write-design` back to `review`
+    vogon::E0401
+
+      × approved `write-design` references `quality-manager`, which is in review
+        ╭─[write-design.yaml:15:16]
+     14 │   responsible: [architect]
+     15 │   accountable: quality-manager
+        ·                ───────┬───────
+        ·                       ╰── `quality-manager` is not approved
+     16 │ guidance: []
+        ╰────
+      help: approve `quality-manager` first, or move `write-design` back to
+            `review`
+    "#);
+}
+#[test]
+fn w0401_deprecated_reference() {
+    let rendered = warnings("w0401-deprecated-reference", &[Code::W0401]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::W0401
+
+      ⚠ `write-design` references deprecated `design-authority`
+        ╭─[write-design.yaml:15:16]
+     14 │   responsible: [architect]
+     15 │   accountable: design-authority
+        ·                ────────┬───────
+        ·                        ╰── deprecated
+     16 │ guidance: []
+        ╰────
+      help: reference the element that replaces it, or remove the reference
     "#);
 }
 
