@@ -583,6 +583,8 @@ impl JsonSchema for RawPosition {
 }
 
 /// Fields replaced by an `override` operation. Lists are replaced as a whole.
+// `#[serde(default)]` marks the fields whose schema is given with
+// `schema_with` as optional: schemars cannot see their `Option` otherwise.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "OverrideFields")]
@@ -591,20 +593,25 @@ pub(crate) struct RawOverrideFields {
     pub(crate) status: Option<RawStatus>,
     pub(crate) description: Option<RawDescription>,
     pub(crate) tags: Option<Vec<String>>,
+    #[serde(default)]
     #[schemars(schema_with = "references_schema")]
     pub(crate) inputs: Option<Vec<Ref>>,
+    #[serde(default)]
     #[schemars(schema_with = "references_schema")]
     pub(crate) outputs: Option<Vec<Ref>>,
     pub(crate) entry_criteria: Option<Vec<String>>,
     pub(crate) exit_criteria: Option<Vec<String>>,
+    #[serde(default)]
     #[schemars(schema_with = "references_schema")]
     pub(crate) after: Option<Vec<Ref>>,
     pub(crate) feedback: Option<Vec<RawBackwardLink>>,
     pub(crate) rework: Option<Vec<RawBackwardLink>>,
     pub(crate) responsibilities: Option<RawResponsibilities>,
+    #[serde(default)]
     #[schemars(schema_with = "references_schema")]
     pub(crate) guidance: Option<Vec<Ref>>,
     pub(crate) level: Option<RawActivityLevel>,
+    #[serde(default)]
     #[schemars(schema_with = "references_schema")]
     pub(crate) contains: Option<Vec<Ref>>,
 }
