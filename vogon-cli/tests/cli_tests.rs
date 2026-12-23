@@ -1,10 +1,23 @@
+use std::path::{Path, PathBuf};
+
 use assert_cmd::Command;
 use predicates::prelude::*;
 
+fn vogon() -> Command {
+    let mut cmd = Command::cargo_bin("vogon").unwrap();
+    cmd.env("NO_COLOR", "1");
+    cmd
+}
+
+fn fixture(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../vogon-core/tests/fixtures")
+        .join(name)
+}
+
 #[test]
 fn version_flag_prints_the_crate_version() {
-    Command::cargo_bin("vogon")
-        .unwrap()
+    vogon()
         .arg("--version")
         .assert()
         .success()
@@ -16,11 +29,117 @@ fn version_flag_prints_the_crate_version() {
 
 #[test]
 fn unknown_argument_fails_with_usage_error() {
-    Command::cargo_bin("vogon")
-        .unwrap()
+    vogon()
         .arg("--no-such-flag")
         .assert()
         .failure()
         .code(2)
         .stderr(predicate::str::contains("unexpected argument"));
+}
+
+#[test]
+fn no_command_prints_the_usage() {
+    vogon()
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("Usage: vogon"))
+        .stderr(predicate::str::contains("check"));
+}
+
+#[test]
+fn check_succeeds_on_a_valid_workspace() {
+    vogon()
+        .current_dir(fixture("valid"))
+        .args(["check", "--deny-warnings"])
+        .assert()
+        .success()
+        .stderr(predicate::str::diff(
+            "checked `acme-processes`: 13 elements, 0 warnings\n",
+        ));
+}
+
+#[test]
+fn check_reports_errors_with_exit_code_1() {
+    vogon()
+        .current_dir(fixture("e0101-unresolved-reference"))
+        .arg("check")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("vogon::E0101"))
+        .stderr(predicate::str::contains("╭─[review.yaml:16:16]"))
+        .stderr(predicate::str::ends_with(
+            "check failed: 3 errors, 0 warnings\n",
+        ));
+}
+
+#[test]
+fn check_without_manifest_reports_e0001() {
+    let dir = tempfile::tempdir().unwrap();
+    vogon()
+        .current_dir(dir.path())
+        .arg("check")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("vogon::E0001"))
+        .stderr(predicate::str::contains("run `vogon init`"));
+}
+
+#[test]
+fn init_creates_a_workspace_that_checks() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = dir.path().join("processes");
+    vogon()
+        .arg("init")
+        .arg(&workspace)
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("vogon.yaml"));
+    vogon()
+        .current_dir(&workspace)
+        .arg("check")
+        .assert()
+        .success()
+        .stderr(predicate::str::diff(
+            "checked `processes`: 0 elements, 0 warnings\n",
+        ));
+}
+
+#[test]
+fn init_defaults_to_the_current_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    vogon()
+        .current_dir(dir.path())
+        .arg("init")
+        .assert()
+        .success();
+    assert!(dir.path().join("vogon.yaml").is_file());
+}
+
+#[test]
+fn init_refuses_to_overwrite_a_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("vogon.yaml"), "keep me").unwrap();
+    vogon()
+        .arg("init")
+        .arg(dir.path())
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("already exists"));
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("vogon.yaml")).unwrap(),
+        "keep me"
+    );
+}
+
+#[test]
+fn schema_prints_the_element_schema_as_json() {
+    let output = vogon()
+        .arg("schema")
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let schema: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(schema["title"], "Vogon element");
+    assert_eq!(schema["oneOf"].as_array().map(Vec::len), Some(6));
 }
