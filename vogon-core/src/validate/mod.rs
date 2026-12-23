@@ -8,6 +8,7 @@ mod flow;
 mod responsibilities;
 mod status;
 mod tree;
+mod usage;
 
 use crate::diagnostic::Diagnostic;
 use crate::model::Workspace;
@@ -18,4 +19,5 @@ pub(crate) fn validate(workspace: &Workspace, diagnostics: &mut Vec<Diagnostic>)
     status::check(workspace, diagnostics);
     let tree = tree::Tree::new(&workspace.elements);
     flow::check(workspace, &tree, diagnostics);
+    usage::check(workspace, &tree, diagnostics);
 }

@@ -10,6 +10,7 @@ pub(super) struct Tree<'a> {
     elements: &'a BTreeMap<Id, Element>,
     parents: BTreeMap<&'a Id, &'a Id>,
     tailored: BTreeSet<&'a Id>,
+    in_process: BTreeSet<&'a Id>,
 }
 
 impl<'a> Tree<'a> {
@@ -25,9 +26,26 @@ impl<'a> Tree<'a> {
             elements,
             parents,
             tailored: BTreeSet::new(),
+            in_process: BTreeSet::new(),
         };
-        tree.tailored = tree.descendants(tailoring_roots(elements));
+        let tailoring_roots = tailoring_roots(elements);
+        let process_roots = elements.values().filter_map(|element| match element {
+            Element::Process(_) => Some(local_nodes(elements, children(element))),
+            _ => None,
+        });
+        tree.in_process = tree.descendants(
+            process_roots
+                .flatten()
+                .chain(tailoring_roots.iter().copied()),
+        );
+        tree.tailored = tree.descendants(tailoring_roots);
         tree
+    }
+
+    /// Whether `id` belongs to the tree of a process, or is placed into
+    /// one by a tailoring operation.
+    pub(super) fn is_in_process(&self, id: &Id) -> bool {
+        self.in_process.contains(id)
     }
 
     /// Activity or process listing `id` in its `contains`, if any.

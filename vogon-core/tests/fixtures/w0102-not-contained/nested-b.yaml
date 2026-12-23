@@ -1,0 +1,8 @@
+kind: activity
+id: nested-b
+name: nested-b
+status: draft
+level: phase
+description: The nested-b.
+contains: [nested-a]
+after: []
