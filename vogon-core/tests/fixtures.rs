@@ -743,6 +743,61 @@ fn e0202_non_sibling() {
             ancestors instead
     "#);
 }
+#[test]
+fn e0203_not_upstream() {
+    let rendered = errors("e0203-not-upstream", &[Code::E0203, Code::E0203]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::E0203
+
+      × rework link from `review-design` to `review-design`, which is not upstream
+        ╭─[review-design.yaml:12:16]
+     11 │ feedback: [{ to: write-design, condition: The design is unclear. }]
+     12 │ rework: [{ to: review-design, condition: The review is incomplete. }]
+        ·                ──────┬──────
+        ·                      ╰── `review-design` does not precede `review-design`
+     13 │ responsibilities:
+        ╰────
+      help: a backward link goes to a task that comes earlier in the forward
+            links; add the missing `after` links, or fix the target
+    vogon::E0203
+
+      × rework link from `write-design` to `review-design`, which is not upstream
+        ╭─[write-design.yaml:12:16]
+     11 │ feedback: []
+     12 │ rework: [{ to: review-design, condition: The review is late. }]
+        ·                ──────┬──────
+        ·                      ╰── `review-design` does not precede `write-design`
+     13 │ responsibilities:
+        ╰────
+      help: a backward link goes to a task that comes earlier in the forward
+            links; add the missing `after` links, or fix the target
+    "#);
+}
+#[test]
+fn w0201_not_produced() {
+    let rendered = warnings("w0201-not-produced", &[Code::W0201]);
+    insta::assert_snapshot!(rendered, @r#"
+    vogon::W0201
+
+      ⚠ no upstream task produces `design-document`
+       ╭─[review-design.yaml:6:10]
+     5 │ description: Perform review-design.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `review-design`
+     7 │ outputs: []
+       ╰────
+      help: produce it in a task that `review-design` comes after, or remove it
+            from the inputs
+    "#);
+}
+
+#[test]
+fn activity_order_makes_their_tasks_upstream() {
+    let loaded = load("upstream-across-activities");
+    assert_eq!(render(&loaded), "");
+    assert!(loaded.workspace.is_some());
+}
 
 #[test]
 fn valid_workspace_loads_without_diagnostics() {

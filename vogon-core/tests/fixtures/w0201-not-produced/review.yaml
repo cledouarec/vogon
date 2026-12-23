@@ -1,0 +1,7 @@
+kind: process
+id: review
+name: Process
+status: draft
+owner: quality-manager
+description: The process.
+contains: [review-design, publish-design]

@@ -1,0 +1,7 @@
+kind: work_product
+id: design-document
+name: Design document
+status: draft
+owner: architect
+description: Design document.
+guidance: []

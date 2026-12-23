@@ -1,0 +1,7 @@
+kind: process
+id: delivery
+name: Process
+status: draft
+owner: quality-manager
+description: The process.
+contains: [design-phase, review-phase]
