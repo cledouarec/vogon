@@ -1257,6 +1257,115 @@ fn override_fields_follow_the_rules_of_the_target() {
       help: list at least one role doing the work in `responsible`
     ");
 }
+#[test]
+fn flow_rules_apply_to_tailored_processes() {
+    let rendered = errors(
+        "tailored-flow",
+        &[
+            Code::W0201,
+            Code::E0201,
+            Code::W0201,
+            Code::W0201,
+            Code::E0203,
+            Code::E0202,
+        ],
+    );
+    insta::assert_snapshot!(rendered, @"
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/review-design.yaml:6:10]
+     5 │ description: Review the design.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:review-design`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:review-design` comes after, or remove it from the inputs
+    vogon::E0201
+
+      × cycle in forward links: `corp:review-design` is after `corp:write-design`,
+      │ which is after `corp:review-design`
+        ╭─[../dependency/review-design.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [write-design]
+        ·         ──────┬─────
+        ·               ╰── first link of the cycle
+     11 │ feedback: []
+        ╰────
+      help: found in the tailored process `forward`; forward links must be
+            acyclic; remove one of the `after` links of the cycle
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/security-audit.yaml:6:10]
+     5 │ description: Audit the security.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:security-audit`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:security-audit` comes after, or remove it from the inputs
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/unit-testing.yaml:6:10]
+     5 │ description: Unit testing.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:unit-testing`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:unit-testing` comes after, or remove it from the inputs
+    vogon::E0203
+
+      × feedback link from `corp:write-design` to `corp:review-design`, which is
+      │ not upstream
+        ╭─[backward.yaml:13:15]
+     12 │       feedback:
+     13 │         - to: corp:review-design
+        ·               ─────────┬────────
+        ·                        ╰── `corp:review-design` does not precede `corp:write-design`
+     14 │           condition: The review finds a gap.
+        ╰────
+      help: found in the tailored process `backward`; a backward link goes to a
+            task that comes earlier in the forward links; add the missing `after`
+            links, or fix the target
+    vogon::E0202
+
+      × `new-task` and `corp:write-design` are not siblings
+        ╭─[new-task.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [corp:write-design]
+        ·         ────────┬────────
+        ·                 ╰── not contained by `corp:verification-phase`
+     11 │ feedback: []
+        ╰────
+      help: found in the tailored process `forward`; `after` only links elements
+            contained by the same parent; order their ancestors instead
+    ");
+}
+#[test]
+fn problem_of_a_local_base_process_is_reported_once() {
+    let rendered = warnings("tailored-local-base", &[Code::W0201]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::W0201
+
+      ⚠ no upstream task produces `plan`
+       ╭─[execute.yaml:6:10]
+     5 │ description: Consumes a plan that no task produces.
+     6 │ inputs: [plan]
+       ·          ──┬─
+       ·            ╰── consumed by `execute`
+     7 │ outputs: []
+       ╰────
+      help: produce it in a task that `execute` comes after, or remove it from the
+            inputs
+    ");
+}
 
 #[test]
 fn activity_order_makes_their_tasks_upstream() {

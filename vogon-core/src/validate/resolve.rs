@@ -105,6 +105,13 @@ impl<'a> Universe<'a> {
             .collect()
     }
 
+    fn keys(&self, space: usize, references: &'a [Reference]) -> Vec<Key<'a>> {
+        references
+            .iter()
+            .filter_map(|reference| self.key(space, reference))
+            .collect()
+    }
+
     fn backward_links(&self, space: usize, links: &'a [BackwardLink]) -> Vec<Link<'a>> {
         links
             .iter()
@@ -126,17 +133,17 @@ impl<'a> Universe<'a> {
                 after: self.links(space, &task.after),
                 feedback: self.backward_links(space, &task.feedback),
                 rework: self.backward_links(space, &task.rework),
+                inputs: self.links(space, &task.inputs),
+                outputs: self.keys(space, &task.outputs),
             },
             Element::Activity(activity) => Node {
                 kind: Kind::Activity,
-                children: activity
-                    .contains
-                    .iter()
-                    .filter_map(|child| self.key(space, child))
-                    .collect(),
+                children: self.keys(space, &activity.contains),
                 after: self.links(space, &activity.after),
                 feedback: Vec::new(),
                 rework: Vec::new(),
+                inputs: Vec::new(),
+                outputs: Vec::new(),
             },
             _ => return None,
         })
@@ -159,9 +166,15 @@ pub(super) struct Node<'a> {
     pub(super) after: Vec<Link<'a>>,
     pub(super) feedback: Vec<Link<'a>>,
     pub(super) rework: Vec<Link<'a>>,
+    pub(super) inputs: Vec<Link<'a>>,
+    pub(super) outputs: Vec<Key<'a>>,
 }
 
 impl<'a> Node<'a> {
+    pub(super) fn is_task(&self) -> bool {
+        self.kind == Kind::Task
+    }
+
     /// `after`, `feedback` and `rework`, with the name of the field.
     fn links(&self) -> impl Iterator<Item = (&'static str, &Link<'a>)> {
         let after = self.after.iter().map(|l| ("after", l));
@@ -181,6 +194,36 @@ pub(super) struct ProcessTree<'a> {
 }
 
 impl<'a> ProcessTree<'a> {
+    /// Parent of every node: an activity, or `None` for the children of the
+    /// process.
+    pub(super) fn parents(&self) -> BTreeMap<Key<'a>, Option<Key<'a>>> {
+        let mut parents: BTreeMap<Key<'a>, Option<Key<'a>>> =
+            self.roots.iter().map(|&root| (root, None)).collect();
+        for (&key, node) in &self.nodes {
+            for &child in &node.children {
+                parents.insert(child, Some(key));
+            }
+        }
+        parents
+    }
+
+    /// The tasks of `key`: itself if it is a task, the tasks below it if it
+    /// is an activity.
+    pub(super) fn tasks_of(&self, key: Key<'a>) -> Vec<Key<'a>> {
+        let mut tasks = Vec::new();
+        let mut stack = vec![key];
+        while let Some(key) = stack.pop() {
+            let Some(node) = self.nodes.get(&key) else {
+                continue;
+            };
+            if node.is_task() {
+                tasks.push(key);
+            }
+            stack.extend(node.children.iter().copied());
+        }
+        tasks
+    }
+
     /// The list holding `key`: the children of its parent, or the roots.
     fn siblings_mut(&mut self, key: Key<'a>) -> Option<&mut Vec<Key<'a>>> {
         if self.roots.contains(&key) {
@@ -210,8 +253,13 @@ impl<'a> ProcessTree<'a> {
     }
 }
 
-/// Resolves the tailored processes of the root workspace of `universe`.
-pub(super) fn check(universe: &Universe<'_>, sources: &Sources, diagnostics: &mut Vec<Diagnostic>) {
+/// Resolves the tailored processes of the root workspace of `universe`, and
+/// returns the tree of each one that resolves, with its key.
+pub(super) fn check<'a>(
+    universe: &Universe<'a>,
+    sources: &Sources,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<(Key<'a>, ProcessTree<'a>)> {
     let mut resolver = Resolver {
         universe,
         sources,
@@ -219,16 +267,19 @@ pub(super) fn check(universe: &Universe<'_>, sources: &Sources, diagnostics: &mu
         stack: Vec::new(),
         diagnostics: Vec::new(),
     };
+    let mut trees = Vec::new();
     for (id, element) in &universe.root().elements {
         if let Element::Process(Process {
             structure: Structure::Extends { .. },
             ..
         }) = element
+            && let Some(tree) = resolver.tree((0, id))
         {
-            resolver.tree((0, id));
+            trees.push(((0, id), tree));
         }
     }
     diagnostics.extend(resolver.diagnostics);
+    trees
 }
 
 struct Resolver<'u, 'a> {
@@ -588,6 +639,12 @@ impl<'u, 'a> Resolver<'u, 'a> {
         }
         if let Some(rework) = &set.rework {
             node.rework = universe.backward_links(t.space, rework);
+        }
+        if let Some(inputs) = &set.inputs {
+            node.inputs = universe.links(t.space, inputs);
+        }
+        if let Some(outputs) = &set.outputs {
+            node.outputs = universe.keys(t.space, outputs);
         }
     }
 

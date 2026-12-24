@@ -1,0 +1,5 @@
+kind: role
+id: doer
+name: Doer
+status: draft
+description: Does the work.

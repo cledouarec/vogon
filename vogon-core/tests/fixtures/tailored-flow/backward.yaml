@@ -1,0 +1,14 @@
+kind: process
+id: backward
+name: Backward
+status: draft
+owner: corp:quality-manager
+description: Backward links and work products of the tailored tree.
+extends: corp:software-development
+tailoring:
+  - override: corp:write-design
+    set:
+      outputs: []
+      feedback:
+        - to: corp:review-design
+          condition: The review finds a gap.

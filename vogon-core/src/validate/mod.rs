@@ -28,5 +28,7 @@ pub(crate) fn validate(
     flow::check(workspace, &tree, diagnostics);
     usage::check(workspace, &tree, diagnostics);
     let universe = resolve::Universe::new(workspace);
-    resolve::check(&universe, sources, diagnostics);
+    for (key, process) in resolve::check(&universe, sources, diagnostics) {
+        flow::check_process(&universe, key, &process, diagnostics);
+    }
 }

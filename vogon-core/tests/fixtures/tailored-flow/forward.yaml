@@ -1,0 +1,14 @@
+kind: process
+id: forward
+name: Forward
+status: draft
+owner: corp:quality-manager
+description: Forward links of the tailored tree.
+extends: corp:software-development
+tailoring:
+  - add: new-task
+    to: corp:verification-phase
+    position: last
+  - override: corp:write-design
+    set:
+      after: [corp:review-design]

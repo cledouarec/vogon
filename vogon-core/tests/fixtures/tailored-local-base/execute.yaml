@@ -1,0 +1,16 @@
+kind: task
+id: execute
+name: Execute the plan
+status: draft
+description: Consumes a plan that no task produces.
+inputs: [plan]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [doer]
+  accountable: owner
+guidance: []

@@ -433,6 +433,9 @@ Rules:
 - The fields set by `override` follow the same rules as the fields of an
   element. Responsibilities set by `override` follow the responsibility model
   of the workspace that writes them.
+- The flow rules apply to the tree of the tailored process, with the links of
+  the inherited elements, the fields set by `override` and the elements
+  placed by `add` and `replace`.
 
 ### Overriding Fields
 

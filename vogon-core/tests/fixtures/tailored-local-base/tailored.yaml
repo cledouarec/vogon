@@ -1,0 +1,8 @@
+kind: process
+id: tailored
+name: Tailored
+status: draft
+owner: owner
+description: Inherits the problem of its base process.
+extends: base
+tailoring: []
