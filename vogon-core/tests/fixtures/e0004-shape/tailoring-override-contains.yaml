@@ -1,0 +1,11 @@
+kind: process
+id: tailored-override-contains
+name: Tailored
+status: draft
+owner: architect
+description: Children of an inherited activity overridden.
+extends: base
+tailoring:
+  - override: p
+    set:
+      contains: [q]

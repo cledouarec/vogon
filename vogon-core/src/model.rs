@@ -354,8 +354,6 @@ pub struct OverrideFields {
     pub guidance: Option<Vec<Reference>>,
     /// `level`.
     pub level: Option<ActivityLevel>,
-    /// `contains`.
-    pub contains: Option<Vec<Reference>>,
 }
 
 /// An operation tailoring a base process.

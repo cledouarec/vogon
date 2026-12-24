@@ -206,6 +206,7 @@ fn e0004_shape() {
             Code::E0004,
             Code::E0004,
             Code::E0004,
+            Code::E0004,
         ],
     );
     insta::assert_snapshot!(rendered, @r#"
@@ -291,6 +292,16 @@ fn e0004_shape() {
         ·     ▲
         ╰────
       help: write one operation per list item
+    vogon::E0004
+
+      × `contains` cannot be overridden
+        ╭─[tailoring-override-contains.yaml:11:17]
+     10 │     set:
+     11 │       contains: [q]
+        ·                 ─
+        ╰────
+      help: change the children of an inherited activity with `add`, `remove` and
+            `replace`
     vogon::E0004
 
       × unknown field `identifier`, expected one of `name`, `status`,

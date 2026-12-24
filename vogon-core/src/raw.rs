@@ -611,9 +611,11 @@ pub(crate) struct RawOverrideFields {
     #[schemars(schema_with = "references_schema")]
     pub(crate) guidance: Option<Vec<Ref>>,
     pub(crate) level: Option<RawActivityLevel>,
+    // Read only to report a dedicated diagnostic: the children of an
+    // inherited activity change through `add`, `remove` and `replace`.
     #[serde(default)]
-    #[schemars(schema_with = "references_schema")]
-    pub(crate) contains: Option<Vec<Ref>>,
+    #[schemars(skip)]
+    pub(crate) contains: Option<Spanned<IgnoredAny>>,
 }
 
 /// One tailoring operation, read as a flat map; the combination of keys is

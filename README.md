@@ -457,6 +457,9 @@ Rules:
   not.
 - `id` and `kind` cannot be overridden. To put a different element in the same
   place, use `replace`.
+- `contains` cannot be overridden: the children of an inherited activity
+  change only through `add`, `remove` and `replace`, so that there is a single
+  way to change the tree.
 
 ## Diagnostics
 

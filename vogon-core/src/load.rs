@@ -943,8 +943,19 @@ impl Converter<'_> {
             None => Some(None),
         };
         let guidance = self.optional_references(raw.guidance);
-        let contains = self.optional_references(raw.contains);
+        let no_contains = match raw.contains {
+            Some(contains) => {
+                self.shape_error(
+                    "`contains` cannot be overridden",
+                    &contains.referenced,
+                    "change the children of an inherited activity with `add`, `remove` and `replace`",
+                );
+                None
+            }
+            None => Some(()),
+        };
         let description = raw.description.map(|d| self.description(d));
+        no_contains?;
         Some(OverrideFields {
             name: raw.name,
             status: raw.status.map(status_of),
@@ -960,7 +971,6 @@ impl Converter<'_> {
             responsibilities: responsibilities?,
             guidance: guidance?,
             level: raw.level.map(level_of),
-            contains: contains?,
         })
     }
 }
@@ -1074,13 +1084,7 @@ fn tailoring_references(op: &TailoringOperation, f: &mut impl FnMut(&Reference, 
         }
         TailoringOperation::Override { target, set } => {
             f(target, later);
-            let lists = [
-                &set.inputs,
-                &set.outputs,
-                &set.after,
-                &set.guidance,
-                &set.contains,
-            ];
+            let lists = [&set.inputs, &set.outputs, &set.after, &set.guidance];
             for list in lists.into_iter().flatten() {
                 list.iter().for_each(|r| f(r, later));
             }
