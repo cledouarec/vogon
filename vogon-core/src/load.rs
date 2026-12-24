@@ -762,6 +762,30 @@ impl Converter<'_> {
         all.into_iter().collect()
     }
 
+    /// A reference that builds the tree of a process (`contains`, `add`,
+    /// `with`): it designates an element of this workspace. The structure
+    /// is owned by the parents, so an element of a dependency is reused
+    /// through `extends` only.
+    fn local_reference(&mut self, raw: &Ref) -> Option<Reference> {
+        if raw.value.contains(':') {
+            let span = self.span(&raw.referenced);
+            self.diagnostics.push(
+                Diagnostic::new(Code::E0006, format!("invalid reference `{}`", raw.value))
+                    .with_label(span, "an element of this workspace, without alias")
+                    .with_help(
+                        "the tree of a process is built from elements of its own workspace; reuse the tree of a dependency with `extends`",
+                    ),
+            );
+            return None;
+        }
+        self.reference(raw)
+    }
+
+    fn local_references(&mut self, raw: &[Ref]) -> Option<Vec<Reference>> {
+        let all: Vec<_> = raw.iter().map(|r| self.local_reference(r)).collect();
+        all.into_iter().collect()
+    }
+
     fn links(&mut self, raw: Vec<RawBackwardLink>) -> Option<Vec<BackwardLink>> {
         let all: Vec<_> = raw
             .into_iter()
@@ -844,7 +868,7 @@ impl Converter<'_> {
 
     fn activity(&mut self, raw: RawActivity) -> Option<Element> {
         let common = self.common(raw.id, raw.name, raw.status, raw.description, raw.tags);
-        let contains = self.references(&raw.contains);
+        let contains = self.local_references(&raw.contains);
         let after = self.references(&raw.after);
         Some(Element::Activity(Activity {
             common: common?,
@@ -859,9 +883,9 @@ impl Converter<'_> {
         let common = self.common(raw.id, raw.name, raw.status, raw.description, raw.tags);
         let owner = self.reference(&raw.owner);
         let structure = match (raw.contains, raw.extends, raw.tailoring) {
-            (Some(contains), None, None) => {
-                self.references(&contains.value).map(Structure::Contains)
-            }
+            (Some(contains), None, None) => self
+                .local_references(&contains.value)
+                .map(Structure::Contains),
             (None, Some(base), Some(tailoring)) => {
                 let base = self.reference(&base);
                 let operations: Vec<_> = tailoring
@@ -1007,7 +1031,11 @@ impl Converter<'_> {
                 _ => {}
             }
         }
-        let target = self.reference(&target);
+        let target = if name == "add" {
+            self.local_reference(&target)
+        } else {
+            self.reference(&target)
+        };
         if !valid {
             return None;
         }
@@ -1025,7 +1053,7 @@ impl Converter<'_> {
                 Some(TailoringOperation::Remove { target: target? })
             }
             ("replace", None, None, Some(with), None) => {
-                let with = self.reference(&with);
+                let with = self.local_reference(&with);
                 Some(TailoringOperation::Replace {
                     target: target?,
                     with: with?,

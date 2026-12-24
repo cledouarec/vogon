@@ -390,9 +390,29 @@ fn e0005_description_file() {
 fn e0006_invalid_id() {
     let rendered = errors(
         "e0006-invalid-id",
-        &[Code::E0006, Code::E0006, Code::E0006, Code::E0006],
+        &[
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+        ],
     );
     insta::assert_snapshot!(rendered, @r#"
+    vogon::E0006
+
+      × invalid reference `corp:write-design`
+       ╭─[activity.yaml:7:12]
+     6 │ description: Contains an element of a dependency.
+     7 │ contains: [corp:write-design]
+       ·            ────────┬────────
+       ·                    ╰── an element of this workspace, without alias
+     8 │ after: []
+       ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
     vogon::E0006
 
       × invalid id `Design_Document`
@@ -435,6 +455,29 @@ fn e0006_invalid_id() {
        ·                        ╰── ids use lowercase letters, digits and `-`
        ╰────
       help: write `id`, or `alias:id` for an element of a dependency
+    vogon::E0006
+
+      × invalid reference `corp:write-design`
+        ╭─[process.yaml:9:10]
+      8 │ tailoring:
+      9 │   - add: corp:write-design
+        ·          ────────┬────────
+        ·                  ╰── an element of this workspace, without alias
+     10 │     to: corp:design-phase
+        ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
+    vogon::E0006
+
+      × invalid reference `corp:audit`
+        ╭─[process.yaml:13:11]
+     12 │   - replace: corp:review-design
+     13 │     with: corp:audit
+        ·           ─────┬────
+        ·                ╰── an element of this workspace, without alias
+        ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
     "#);
 }
 #[test]

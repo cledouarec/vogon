@@ -286,6 +286,10 @@ single mechanism for building and tailoring the tree (an `add` operation
 inserts into a `contains` list), and the order of `contains` is the display
 order of the children in the generated documentation.
 
+Children are elements of the same workspace: `contains`, and the elements that
+`add` and `replace` place into a tree, take ids without alias prefix. The tree
+of a dependency is reused by extending one of its processes.
+
 ## Flow
 
 ### Forward Links

@@ -275,7 +275,7 @@ pub struct Activity {
     pub common: Common,
     /// Informative level.
     pub level: ActivityLevel,
-    /// Children, in display order.
+    /// Children, in display order. Always local references.
     pub contains: Vec<Reference>,
     /// Sibling elements that must be done first.
     pub after: Vec<Reference>,
@@ -284,7 +284,7 @@ pub struct Activity {
 /// How a process gets its tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Structure {
-    /// The process lists its children.
+    /// The process lists its children, always local references.
     Contains(Vec<Reference>),
     /// The process tailors another process.
     Extends {
@@ -359,7 +359,7 @@ pub struct OverrideFields {
 pub enum TailoringOperation {
     /// Inserts an element of the current workspace into an inherited activity.
     Add {
-        /// Task or activity of the current workspace.
+        /// Task or activity of the current workspace: a local reference.
         element: Reference,
         /// Inherited activity receiving the element.
         to: Reference,
@@ -375,7 +375,7 @@ pub enum TailoringOperation {
     Replace {
         /// Replaced element.
         target: Reference,
-        /// Task or activity of the current workspace.
+        /// Task or activity of the current workspace: a local reference.
         with: Reference,
     },
     /// Replaces fields of an inherited element.
