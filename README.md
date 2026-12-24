@@ -546,6 +546,11 @@ docs/
 | `vogon build [-c <file>] [--output <dir>]` | Check, then generate the Markdown documentation. |
 | `vogon schema` | Print the JSON Schema of element files, for editors. |
 
+Global options: `-q`, `--quiet` logs errors only; `-v`, `--verbose` logs more
+(`-v` info, `-vv` debug, `-vvv` trace). Logs go to standard error; the
+`RUST_LOG` environment variable, when set, takes precedence over these options.
+Diagnostics are not logs: they are always reported.
+
 `-c`, `--config <file>` selects the manifest of the workspace; it defaults to
 `vogon.yaml` in the current directory. The `sources` patterns are relative to
 the directory of the manifest.

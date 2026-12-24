@@ -116,13 +116,17 @@ impl Loader {
             Some(parent) if !parent.as_os_str().is_empty() => parent,
             _ => Path::new("."),
         };
+        tracing::info!("loading the workspace of `{}`", manifest_path.display());
         let Some(manifest) = self.load_manifest(manifest_path, root)? else {
             return Ok(None);
         };
         self.lints = manifest.lints.clone();
         let mut elements = Vec::new();
         let mut complete = true;
-        for (name, path) in discover(root, manifest_path, &manifest.sources)? {
+        let files = discover(root, manifest_path, &manifest.sources)?;
+        tracing::info!("{} element files matched by the sources", files.len());
+        for (name, path) in files {
+            tracing::debug!("loading `{name}`");
             match self.load_element(name, path)? {
                 Some(element) => elements.push(element),
                 None => complete = false,
@@ -131,6 +135,7 @@ impl Loader {
         if !complete {
             // References to elements that failed to load would only produce
             // misleading diagnostics.
+            tracing::debug!("references not resolved: some element files did not load");
             return Ok(None);
         }
         let elements = Resolver {
