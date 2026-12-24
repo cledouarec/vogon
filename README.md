@@ -558,7 +558,9 @@ least one test that triggers it.
 
 ## Generated Documentation
 
-`vogon build` writes GitHub-Flavored Markdown into an output directory:
+`vogon build` checks the workspace first and generates nothing when it has
+errors. It then writes GitHub-Flavored Markdown into the output directory,
+`docs` in the current directory unless `--output` says otherwise:
 
 ```text
 docs/
@@ -571,13 +573,28 @@ docs/
 └── guidance/<id>.md
 ```
 
+- Every element of the workspace has a page. Elements of dependencies have
+  none: a reference to one of them gives its name and its alias-prefixed id.
 - Pages link to each other with relative links.
-- Flow diagrams are Mermaid code blocks. Rendering them to images (needed for
-  PDF or DOCX conversion) is left to external tools.
-- The responsibility matrix is a Markdown table (roles × tasks).
+- Flow diagrams are Mermaid code blocks. Activities are drawn as groups of
+  their children; forward links are solid arrows, feedback links dotted
+  arrows and rework links thick arrows, labelled with their condition.
+  Rendering them to images (needed for PDF or DOCX conversion) is left to
+  external tools.
+- The responsibility matrix is a Markdown table: one row per task, in the
+  order of the tree, one column per role, sorted by id.
 - Tailored processes are documented **resolved**: the page shows the final
-  process, not the operations.
-- Output is deterministic: elements are sorted by id, no timestamps.
+  process, not the operations. The tasks and activities that have no page
+  of their own (inherited from a dependency) or whose fields an `override`
+  changes in this process are detailed in the page of the process, as they
+  apply in it.
+- Headings of description files are moved below the heading of the page
+  that includes them.
+- Generated pages replace existing files; other files of the output
+  directory are left untouched, including the pages of elements that no
+  longer exist.
+- Output is deterministic: elements are sorted by id, children keep the
+  order of `contains`, line endings are `\n`, no timestamps.
 
 ## Commands
 
@@ -585,7 +602,7 @@ docs/
 |---------|-------------|
 | `vogon init [<dir>]` | Create a workspace with a manifest. |
 | `vogon check [-c <file>] [--deny-warnings]` | Load, validate and report diagnostics. |
-| `vogon build [-c <file>] [--output <dir>]` | Check, then generate the Markdown documentation. |
+| `vogon build [-c <file>] [-o <dir>]` | Check, then generate the Markdown documentation (`-o`, `--output`, defaults to `docs`). |
 | `vogon schema` | Print the JSON Schema of element files, for editors. |
 
 Global options: `-q`, `--quiet` logs errors only; `-v`, `--verbose` logs more

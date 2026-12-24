@@ -225,3 +225,122 @@ fn schema_prints_the_element_schema_as_json() {
     assert_eq!(schema["title"], "Vogon element");
     assert_eq!(schema["oneOf"].as_array().map(Vec::len), Some(6));
 }
+
+/// Every file below `dir`, by relative path, with its content.
+fn tree(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    let mut files = std::collections::BTreeMap::new();
+    let mut stack = vec![dir.to_owned()];
+    while let Some(current) = stack.pop() {
+        for entry in std::fs::read_dir(&current).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let content = std::fs::read(&path).unwrap();
+                files.insert(path.strip_prefix(dir).unwrap().to_owned(), content);
+            }
+        }
+    }
+    files
+}
+
+#[test]
+fn build_generates_the_documentation() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("site");
+    vogon()
+        .current_dir(fixture("valid"))
+        .arg("build")
+        .arg("--output")
+        .arg(&output)
+        .assert()
+        .success()
+        .stderr(predicate::str::diff(format!(
+            "built `acme-processes`: 14 pages in `{}`, 0 warnings\n",
+            output.display()
+        )));
+    let index = std::fs::read_to_string(output.join("index.md")).unwrap();
+    assert!(index.starts_with("# acme-processes\n"));
+    assert!(output.join("tasks").join("review-design.md").is_file());
+}
+
+#[test]
+fn two_builds_produce_byte_identical_trees() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("first");
+    let second = dir.path().join("second");
+    for output in [&first, &second] {
+        vogon()
+            .args(["build", "-c"])
+            .arg(fixture("valid").join("vogon.yaml"))
+            .arg("-o")
+            .arg(output)
+            .assert()
+            .success();
+    }
+    let first = tree(&first);
+    assert_eq!(first.len(), 14);
+    assert_eq!(first, tree(&second));
+}
+
+#[test]
+fn build_writes_into_docs_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    vogon().arg("init").arg(dir.path()).assert().success();
+    vogon()
+        .current_dir(dir.path())
+        .arg("build")
+        .assert()
+        .success();
+    assert!(dir.path().join("docs").join("index.md").is_file());
+}
+
+#[test]
+fn build_refuses_a_workspace_with_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("docs");
+    vogon()
+        .current_dir(fixture("e0101-unresolved-reference"))
+        .arg("build")
+        .arg("--output")
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("vogon::E0101"))
+        .stderr(predicate::str::contains(
+            "build failed: 3 errors, 0 warnings; nothing generated\n",
+        ));
+    assert!(!output.exists());
+}
+
+#[test]
+fn build_keeps_files_it_does_not_generate() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("README.md"), "keep me").unwrap();
+    vogon()
+        .current_dir(fixture("valid"))
+        .arg("build")
+        .arg("--output")
+        .arg(dir.path())
+        .assert()
+        .success();
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "keep me"
+    );
+}
+
+#[test]
+fn build_reports_an_output_it_cannot_write() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = dir.path().join("file");
+    std::fs::write(&output, "not a directory").unwrap();
+    vogon()
+        .current_dir(fixture("valid"))
+        .arg("build")
+        .arg("--output")
+        .arg(&output)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("error: cannot write"));
+}
