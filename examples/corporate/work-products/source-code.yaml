@@ -1,0 +1,7 @@
+kind: work_product
+id: source-code
+name: Source Code
+status: approved
+owner: developer
+description: The code of the product and its unit tests.
+guidance: []

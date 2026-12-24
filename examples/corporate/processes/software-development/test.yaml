@@ -1,0 +1,23 @@
+kind: task
+id: test
+name: Test the product
+status: approved
+description: Run every test against the requirements.
+inputs: [requirements, source-code]
+outputs: [test-report]
+entry_criteria:
+  - The code builds.
+exit_criteria:
+  - Every requirement is covered by a passing test.
+after: []
+feedback: []
+rework:
+  - to: implement
+    condition: A test fails.
+responsibilities:
+  responsible: [tester]
+  accountable: quality-manager
+  support: [developer]
+  consulted: []
+  informed: [product-owner]
+guidance: []

@@ -1,0 +1,5 @@
+kind: role
+id: quality-manager
+name: Quality Manager
+status: approved
+description: Guarantees that the process is followed.

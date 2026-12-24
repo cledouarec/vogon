@@ -1,0 +1,21 @@
+kind: task
+id: approve-release
+name: Approve the release
+status: approved
+description: Decide whether the product can be released.
+inputs: [test-report]
+outputs: []
+entry_criteria:
+  - The test report is complete.
+exit_criteria:
+  - The release is approved or rejected, with the reasons.
+after: [test, security-audit]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [product-owner]
+  accountable: quality-manager
+  support: []
+  consulted: [architect, tester]
+  informed: [developer]
+guidance: []

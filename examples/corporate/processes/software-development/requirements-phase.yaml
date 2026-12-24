@@ -1,0 +1,8 @@
+kind: activity
+id: requirements-phase
+name: Requirements
+status: approved
+level: phase
+description: From a product idea to approved requirements.
+contains: [write-requirements, review-requirements]
+after: []

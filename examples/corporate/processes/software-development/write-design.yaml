@@ -1,0 +1,23 @@
+kind: task
+id: write-design
+name: Write the design
+status: approved
+description: Design the architecture and the components of the product.
+inputs: [requirements]
+outputs: [design-document]
+entry_criteria:
+  - The requirements are approved.
+exit_criteria:
+  - Every requirement is covered by the design.
+after: []
+feedback:
+  - to: write-requirements
+    condition: The design reveals a requirement that cannot be met.
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+  support: [developer]
+  consulted: [product-owner]
+  informed: []
+guidance: [design-template]

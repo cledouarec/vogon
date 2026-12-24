@@ -15,8 +15,9 @@ they are consistent and generates their documentation.
 > Vogon takes care of the bureaucracy, so that you can focus on the content.
 
 > [!NOTE]
-> This document is the **specification** of Vogon. Nothing is implemented yet.
-> Sections describe the target behaviour of the first release (0.1.0).
+> This document is the **specification** of Vogon: the behaviour of the first
+> release (0.1.0). The [user guide](docs/guide.md) walks through a first
+> workspace, and [`examples`](examples) holds complete ones.
 
 ## Table of Contents
 
@@ -523,7 +524,8 @@ turns every remaining warning into an error, for CI.
 ### Diagnostic Codes
 
 Initial list, to be refined during implementation. Every code is covered by at
-least one test that triggers it.
+least one test that triggers it, and documented with an example and its fix
+in [`docs/diagnostics`](docs/diagnostics/README.md).
 
 | Code | Description |
 |------|-------------|

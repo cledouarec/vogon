@@ -1,0 +1,23 @@
+kind: task
+id: review-design
+name: Review the design
+status: approved
+description: Check the design against the requirements and the checklist.
+inputs: [design-document]
+outputs: []
+entry_criteria:
+  - The design document is complete.
+exit_criteria:
+  - The design is approved.
+after: [write-design]
+feedback: []
+rework:
+  - to: write-design
+    condition: The review rejects the design.
+responsibilities:
+  responsible: [developer]
+  accountable: architect
+  support: []
+  consulted: [tester]
+  informed: [quality-manager]
+guidance: [review-checklist]

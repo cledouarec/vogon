@@ -1,0 +1,7 @@
+kind: work_product
+id: requirements
+name: Requirements Specification
+status: approved
+owner: product-owner
+description: What the product must do, one testable requirement at a time.
+guidance: []
