@@ -35,6 +35,10 @@ miette = { version = "7.6.0", default-features = false, features = ["fancy-no-sy
 # Source file discovery
 glob = "0.3.4"
 
+# Logging
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["ansi", "env-filter", "fmt", "std"] }
+
 # Testing
 assert_cmd = "2.2.2"
 insta = "1.49.0"

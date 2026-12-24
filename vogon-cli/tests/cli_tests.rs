@@ -5,7 +5,7 @@ use predicates::prelude::*;
 
 fn vogon() -> Command {
     let mut cmd = Command::cargo_bin("vogon").unwrap();
-    cmd.env("NO_COLOR", "1");
+    cmd.env("NO_COLOR", "1").env_remove("RUST_LOG");
     cmd
 }
 
@@ -108,6 +108,62 @@ fn check_with_a_missing_config_reports_e0001() {
         .code(1)
         .stderr(predicate::str::contains("vogon::E0001"))
         .stderr(predicate::str::contains("manifest `acme.yaml` not found"));
+}
+
+#[test]
+fn check_logs_nothing_by_default() {
+    vogon()
+        .args(["check", "-c"])
+        .arg(fixture("valid").join("vogon.yaml"))
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("INFO").not())
+        .stderr(predicate::str::contains("DEBUG").not());
+}
+
+#[test]
+fn verbose_flags_raise_the_log_level() {
+    let manifest = fixture("valid").join("vogon.yaml");
+    vogon()
+        .args(["-v", "check", "-c"])
+        .arg(&manifest)
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("INFO loading the workspace of"))
+        .stderr(predicate::str::contains(
+            "13 element files matched by the sources",
+        ))
+        .stderr(predicate::str::contains("DEBUG").not());
+    vogon()
+        .args(["check", "-vv", "-c"])
+        .arg(&manifest)
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "DEBUG loading `roles/architect.yaml`",
+        ));
+}
+
+#[test]
+fn rust_log_takes_precedence_over_the_flags() {
+    vogon()
+        .env("RUST_LOG", "debug")
+        .args(["-q", "check", "-c"])
+        .arg(fixture("valid").join("vogon.yaml"))
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "DEBUG loading `roles/architect.yaml`",
+        ));
+}
+
+#[test]
+fn quiet_and_verbose_conflict() {
+    vogon()
+        .args(["-q", "-v", "check"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("cannot be used with"));
 }
 
 #[test]

@@ -8,10 +8,18 @@ use clap::{Parser, Subcommand};
 use miette::{GraphicalReportHandler, GraphicalTheme};
 use vogon_core::{CheckOptions, MANIFEST, diagnostic};
 
+use crate::logging::{self, Verbosity};
+
 /// Process-as-code: check your processes and generate their documentation.
 #[derive(Debug, Parser)]
 #[command(name = "vogon", version, arg_required_else_help = true)]
 struct Cli {
+    /// Log errors only.
+    #[arg(short, long, global = true, conflicts_with = "verbose")]
+    quiet: bool,
+    /// Log more (-v info, -vv debug, -vvv trace). `RUST_LOG` takes precedence.
+    #[arg(short, long, global = true, action = clap::ArgAction::Count)]
+    verbose: u8,
     #[command(subcommand)]
     command: Command,
 }
@@ -45,6 +53,10 @@ const EXIT_FAILURE: u8 = 2;
 /// Parses the command line and runs the command.
 pub fn run() -> ExitCode {
     let cli = Cli::parse();
+    if let Err(e) = logging::init(Verbosity::from_flags(cli.quiet, cli.verbose)) {
+        eprintln!("error: cannot set up logging: {e}");
+        return ExitCode::from(EXIT_FAILURE);
+    }
     match cli.command {
         Command::Init { dir } => init(&dir),
         Command::Check {
