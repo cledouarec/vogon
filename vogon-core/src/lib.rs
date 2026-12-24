@@ -15,6 +15,7 @@ mod init;
 mod load;
 pub mod model;
 mod raw;
+pub mod resolved;
 mod schema;
 pub mod source;
 mod validate;

@@ -200,7 +200,7 @@ impl Loader {
             diagnostics: &mut self.diagnostics,
         }
         .resolve(elements);
-        let workspace = Workspace {
+        let mut workspace = Workspace {
             root: root.to_owned(),
             manifest,
             elements,
@@ -208,10 +208,12 @@ impl Loader {
                 .into_iter()
                 .filter_map(|(alias, workspace)| Some((alias, workspace?)))
                 .collect(),
+            processes: BTreeMap::new(),
         };
         if self.error_count() == errors {
             // The semantic rules assume that every reference resolves.
-            validate::validate(&workspace, &self.sources, &mut self.diagnostics);
+            workspace.processes =
+                validate::validate(&workspace, &self.sources, &mut self.diagnostics);
         }
         Ok(Some(workspace))
     }

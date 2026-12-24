@@ -1,0 +1,31 @@
+kind: process
+id: tailored
+name: Tailored
+status: draft
+owner: corp:quality-manager
+description: Overrides every field of an activity and of a task.
+extends: corp:software-development
+tailoring:
+  - override: corp:design-phase
+    set:
+      name: Conception
+      status: review
+      description: Overridden description.
+      tags: [overridden]
+      level: activity
+  - override: corp:review-design
+    set:
+      inputs: []
+      outputs: [corp:design-document]
+      entry_criteria: [The design is written.]
+      exit_criteria: [The design is reviewed.]
+      after: [corp:write-design]
+      feedback:
+        - to: corp:write-design
+          condition: The design is unclear.
+      rework: []
+      responsibilities:
+        responsible: [corp:developer]
+        accountable: corp:architect
+        informed: [corp:quality-manager]
+      guidance: []

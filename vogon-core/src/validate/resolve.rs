@@ -11,9 +11,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::diagnostic::{Code, Diagnostic};
 use crate::model::{
-    BackwardLink, Element, Id, Kind, OverrideFields, Position, Process, Reference, Structure,
-    TailoringOperation, Target, Workspace,
+    ActivityLevel, BackwardLink, Description, Element, Id, Kind, OverrideFields, Position,
+    Reference, Responsibilities, Status, Structure, TailoringOperation, Target, Workspace,
 };
+use crate::resolved::{self, QualifiedId};
 use crate::source::Sources;
 
 /// An element of a workspace of the [`Universe`].
@@ -23,10 +24,10 @@ struct Space<'a> {
     workspace: &'a Workspace,
     /// Index of each dependency, by alias.
     dependencies: BTreeMap<&'a Id, usize>,
-    /// Prefix of the elements of this workspace, as written in the root
-    /// workspace: `corp:`, or `corp:base:` for a dependency of `corp` that
-    /// the root workspace does not declare.
-    prefix: String,
+    /// Aliases leading to this workspace from the root workspace: `[corp]`,
+    /// or `[corp, base]` for a dependency of `corp` that the root workspace
+    /// does not declare.
+    aliases: Vec<&'a Id>,
 }
 
 /// A workspace, at index 0, and every workspace it depends on, directly or
@@ -40,9 +41,9 @@ impl<'a> Universe<'a> {
         let mut spaces = vec![Space {
             workspace: root,
             dependencies: BTreeMap::new(),
-            prefix: String::new(),
+            aliases: Vec::new(),
         }];
-        // Breadth first, so that the prefix of a workspace is the shortest.
+        // Breadth first, so that the aliases of a workspace are the shortest.
         let mut next = 0;
         while next < spaces.len() {
             let workspace = spaces[next].workspace;
@@ -53,11 +54,12 @@ impl<'a> Universe<'a> {
                     .iter()
                     .position(|s| std::ptr::eq(s.workspace, dependency));
                 let index = known.unwrap_or_else(|| {
-                    let prefix = format!("{}{alias}:", spaces[next].prefix);
+                    let mut aliases = spaces[next].aliases.clone();
+                    aliases.push(alias);
                     spaces.push(Space {
                         workspace: dependency,
                         dependencies: BTreeMap::new(),
-                        prefix,
+                        aliases,
                     });
                     spaces.len() - 1
                 });
@@ -90,7 +92,13 @@ impl<'a> Universe<'a> {
 
     /// The element as written in the root workspace.
     pub(super) fn name(&self, key: Key<'_>) -> String {
-        format!("{}{}", self.spaces[key.0].prefix, key.1)
+        self.qualified(key).to_string()
+    }
+
+    /// The element as written in the root workspace.
+    fn qualified(&self, key: Key<'_>) -> QualifiedId {
+        let aliases = self.spaces[key.0].aliases.iter().copied().cloned();
+        QualifiedId::new(aliases.collect(), key.1.clone())
     }
 
     fn links(&self, space: usize, references: &'a [Reference]) -> Vec<Link<'a>> {
@@ -112,40 +120,135 @@ impl<'a> Universe<'a> {
             .collect()
     }
 
-    fn backward_links(&self, space: usize, links: &'a [BackwardLink]) -> Vec<Link<'a>> {
+    fn backward_links(&self, space: usize, links: &'a [BackwardLink]) -> Vec<Backward<'a>> {
         links
             .iter()
             .filter_map(|link| {
-                Some(Link {
+                Some(Backward {
                     to: self.key(space, &link.to)?,
                     reference: &link.to,
+                    condition: &link.condition,
                 })
             })
             .collect()
     }
 
+    fn roles(&self, space: usize, responsibilities: &'a Responsibilities) -> Roles<'a> {
+        Roles {
+            responsible: self.keys(space, &responsibilities.responsible),
+            accountable: self.key(space, &responsibilities.accountable),
+            support: self.keys(space, &responsibilities.support),
+            consulted: self.keys(space, &responsibilities.consulted),
+            informed: self.keys(space, &responsibilities.informed),
+        }
+    }
+
     /// The node of a task or an activity of the workspace `space`.
     fn node(&self, space: usize, element: &'a Element) -> Option<Node<'a>> {
-        Some(match element {
-            Element::Task(task) => Node {
-                kind: Kind::Task,
-                children: Vec::new(),
-                after: self.links(space, &task.after),
-                feedback: self.backward_links(space, &task.feedback),
-                rework: self.backward_links(space, &task.rework),
-                inputs: self.links(space, &task.inputs),
-                outputs: self.keys(space, &task.outputs),
-            },
-            Element::Activity(activity) => Node {
-                kind: Kind::Activity,
-                children: self.keys(space, &activity.contains),
-                after: self.links(space, &activity.after),
-                feedback: Vec::new(),
-                rework: Vec::new(),
-                inputs: Vec::new(),
-                outputs: Vec::new(),
-            },
+        let common = element.common();
+        let (detail, children, after, feedback, rework, inputs, outputs) = match element {
+            Element::Task(task) => (
+                Detail::Task {
+                    entry_criteria: &task.entry_criteria,
+                    exit_criteria: &task.exit_criteria,
+                    responsibilities: self.roles(space, &task.responsibilities),
+                    guidance: self.keys(space, &task.guidance),
+                },
+                Vec::new(),
+                &task.after,
+                self.backward_links(space, &task.feedback),
+                self.backward_links(space, &task.rework),
+                self.links(space, &task.inputs),
+                self.keys(space, &task.outputs),
+            ),
+            Element::Activity(activity) => (
+                Detail::Activity {
+                    level: activity.level,
+                },
+                self.keys(space, &activity.contains),
+                &activity.after,
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            ),
             _ => return None,
+        };
+        Some(Node {
+            name: &common.name,
+            status: common.status,
+            description: &common.description,
+            tags: &common.tags,
+            overridden: false,
+            detail,
+            children,
+            after: self.links(space, after),
+            feedback,
+            rework,
+            inputs,
+            outputs,
+        })
+    }
+
+    /// The public form of a resolved tree; `None` when a reference does not
+    /// resolve, which only happens in a workspace with errors.
+    pub(super) fn publish(&self, tree: &ProcessTree<'a>) -> Option<resolved::Process> {
+        let ids = |keys: &[Key<'_>]| keys.iter().map(|&k| self.qualified(k)).collect();
+        let link_ids = |links: &[Link<'_>]| links.iter().map(|l| self.qualified(l.to)).collect();
+        let backward = |links: &[Backward<'_>]| {
+            links
+                .iter()
+                .map(|l| resolved::BackwardLink {
+                    to: self.qualified(l.to),
+                    condition: l.condition.to_owned(),
+                })
+                .collect()
+        };
+        let mut nodes = BTreeMap::new();
+        for (&key, node) in &tree.nodes {
+            let common = resolved::Common {
+                name: node.name.to_owned(),
+                status: node.status,
+                description: node.description.clone(),
+                tags: node.tags.to_vec(),
+                overridden: node.overridden,
+            };
+            let published = match &node.detail {
+                Detail::Task {
+                    entry_criteria,
+                    exit_criteria,
+                    responsibilities,
+                    guidance,
+                } => resolved::Node::Task(Box::new(resolved::Task {
+                    common,
+                    inputs: link_ids(&node.inputs),
+                    outputs: ids(&node.outputs),
+                    entry_criteria: entry_criteria.to_vec(),
+                    exit_criteria: exit_criteria.to_vec(),
+                    after: link_ids(&node.after),
+                    feedback: backward(&node.feedback),
+                    rework: backward(&node.rework),
+                    responsibilities: resolved::Responsibilities {
+                        responsible: ids(&responsibilities.responsible),
+                        accountable: self.qualified(responsibilities.accountable?),
+                        support: ids(&responsibilities.support),
+                        consulted: ids(&responsibilities.consulted),
+                        informed: ids(&responsibilities.informed),
+                    },
+                    guidance: ids(guidance),
+                })),
+                Detail::Activity { level } => resolved::Node::Activity(resolved::Activity {
+                    common,
+                    level: *level,
+                    children: ids(&node.children),
+                    after: link_ids(&node.after),
+                }),
+            };
+            nodes.insert(self.qualified(key), published);
+        }
+        Some(resolved::Process {
+            children: ids(&tree.roots),
+            nodes,
         })
     }
 }
@@ -157,29 +260,79 @@ pub(super) struct Link<'a> {
     pub(super) reference: &'a Reference,
 }
 
-/// A task or an activity in the tree of a process, with the fields that
-/// `override` operations set.
+/// A feedback or rework link, with the reference that writes it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Backward<'a> {
+    pub(super) to: Key<'a>,
+    pub(super) reference: &'a Reference,
+    pub(super) condition: &'a str,
+}
+
+/// Roles involved in a task; `accountable` is `None` when it does not
+/// resolve.
+#[derive(Debug, Clone)]
+struct Roles<'a> {
+    responsible: Vec<Key<'a>>,
+    accountable: Option<Key<'a>>,
+    support: Vec<Key<'a>>,
+    consulted: Vec<Key<'a>>,
+    informed: Vec<Key<'a>>,
+}
+
+/// Fields of a task or of an activity only.
+#[derive(Debug, Clone)]
+enum Detail<'a> {
+    Task {
+        entry_criteria: &'a [String],
+        exit_criteria: &'a [String],
+        responsibilities: Roles<'a>,
+        guidance: Vec<Key<'a>>,
+    },
+    Activity {
+        level: ActivityLevel,
+    },
+}
+
+/// A task or an activity in the tree of a process, with its fields as they
+/// apply in the process: `override` operations set them.
 #[derive(Debug, Clone)]
 pub(super) struct Node<'a> {
-    pub(super) kind: Kind,
+    name: &'a str,
+    status: Status,
+    description: &'a Description,
+    tags: &'a [String],
+    /// Whether an `override` operation set fields of the element.
+    overridden: bool,
+    detail: Detail<'a>,
     pub(super) children: Vec<Key<'a>>,
     pub(super) after: Vec<Link<'a>>,
-    pub(super) feedback: Vec<Link<'a>>,
-    pub(super) rework: Vec<Link<'a>>,
+    pub(super) feedback: Vec<Backward<'a>>,
+    pub(super) rework: Vec<Backward<'a>>,
     pub(super) inputs: Vec<Link<'a>>,
     pub(super) outputs: Vec<Key<'a>>,
 }
 
 impl<'a> Node<'a> {
-    pub(super) fn is_task(&self) -> bool {
-        self.kind == Kind::Task
+    fn kind(&self) -> Kind {
+        match self.detail {
+            Detail::Task { .. } => Kind::Task,
+            Detail::Activity { .. } => Kind::Activity,
+        }
     }
 
-    /// `after`, `feedback` and `rework`, with the name of the field.
-    fn links(&self) -> impl Iterator<Item = (&'static str, &Link<'a>)> {
-        let after = self.after.iter().map(|l| ("after", l));
-        let feedback = self.feedback.iter().map(|l| ("feedback", l));
-        let rework = self.rework.iter().map(|l| ("rework", l));
+    pub(super) fn is_task(&self) -> bool {
+        self.kind() == Kind::Task
+    }
+
+    /// `after`, `feedback` and `rework`: name of the field, target and
+    /// reference.
+    fn links(&self) -> impl Iterator<Item = (&'static str, Key<'a>, &'a Reference)> {
+        let after = self.after.iter().map(|l| ("after", l.to, l.reference));
+        let feedback = self
+            .feedback
+            .iter()
+            .map(|l| ("feedback", l.to, l.reference));
+        let rework = self.rework.iter().map(|l| ("rework", l.to, l.reference));
         after.chain(feedback).chain(rework)
     }
 }
@@ -253,13 +406,14 @@ impl<'a> ProcessTree<'a> {
     }
 }
 
-/// Resolves the tailored processes of the root workspace of `universe`, and
-/// returns the tree of each one that resolves, with its key.
+/// Resolves every process of the root workspace of `universe`, and returns
+/// the tree of each one that resolves, with its key and whether it extends
+/// another process.
 pub(super) fn check<'a>(
     universe: &Universe<'a>,
     sources: &Sources,
     diagnostics: &mut Vec<Diagnostic>,
-) -> Vec<(Key<'a>, ProcessTree<'a>)> {
+) -> Vec<(Key<'a>, bool, ProcessTree<'a>)> {
     let mut resolver = Resolver {
         universe,
         sources,
@@ -269,13 +423,11 @@ pub(super) fn check<'a>(
     };
     let mut trees = Vec::new();
     for (id, element) in &universe.root().elements {
-        if let Element::Process(Process {
-            structure: Structure::Extends { .. },
-            ..
-        }) = element
+        if let Element::Process(process) = element
             && let Some(tree) = resolver.tree((0, id))
         {
-            trees.push(((0, id), tree));
+            let tailored = matches!(process.structure, Structure::Extends { .. });
+            trees.push(((0, id), tailored, tree));
         }
     }
     diagnostics.extend(resolver.diagnostics);
@@ -614,7 +766,7 @@ impl<'u, 'a> Resolver<'u, 'a> {
             ("guidance", set.guidance.is_some()),
         ];
         let activity_fields = [("level", set.level.is_some())];
-        let kind = node.kind;
+        let kind = node.kind();
         let (wrong, applies_to) = match kind {
             Kind::Activity => (task_fields.as_slice(), "tasks"),
             _ => (activity_fields.as_slice(), "activities"),
@@ -631,20 +783,60 @@ impl<'u, 'a> Resolver<'u, 'a> {
             return;
         }
         let universe = self.universe;
+        let space = t.space;
+        node.overridden = true;
+        if let Some(name) = &set.name {
+            node.name = name;
+        }
+        if let Some(status) = set.status {
+            node.status = status;
+        }
+        if let Some(description) = &set.description {
+            node.description = description;
+        }
+        if let Some(tags) = &set.tags {
+            node.tags = tags;
+        }
         if let Some(after) = &set.after {
-            node.after = universe.links(t.space, after);
+            node.after = universe.links(space, after);
         }
         if let Some(feedback) = &set.feedback {
-            node.feedback = universe.backward_links(t.space, feedback);
+            node.feedback = universe.backward_links(space, feedback);
         }
         if let Some(rework) = &set.rework {
-            node.rework = universe.backward_links(t.space, rework);
+            node.rework = universe.backward_links(space, rework);
         }
         if let Some(inputs) = &set.inputs {
-            node.inputs = universe.links(t.space, inputs);
+            node.inputs = universe.links(space, inputs);
         }
         if let Some(outputs) = &set.outputs {
-            node.outputs = universe.keys(t.space, outputs);
+            node.outputs = universe.keys(space, outputs);
+        }
+        match &mut node.detail {
+            Detail::Task {
+                entry_criteria,
+                exit_criteria,
+                responsibilities,
+                guidance,
+            } => {
+                if let Some(criteria) = &set.entry_criteria {
+                    *entry_criteria = criteria;
+                }
+                if let Some(criteria) = &set.exit_criteria {
+                    *exit_criteria = criteria;
+                }
+                if let Some(roles) = &set.responsibilities {
+                    *responsibilities = universe.roles(space, roles);
+                }
+                if let Some(references) = &set.guidance {
+                    *guidance = universe.keys(space, references);
+                }
+            }
+            Detail::Activity { level } => {
+                if let Some(new) = set.level {
+                    *level = new;
+                }
+            }
         }
     }
 
@@ -652,13 +844,13 @@ impl<'u, 'a> Resolver<'u, 'a> {
     fn still_linked(&mut self, t: &Tailored<'a>, tailoring: &'a [TailoringOperation]) {
         let mut by_operation: BTreeMap<usize, Vec<String>> = BTreeMap::new();
         for (source, node) in &t.tree.nodes {
-            for (field, link) in node.links() {
-                if let Some((operation, _)) = t.removed.get(&link.to) {
+            for (field, to, reference) in node.links() {
+                if let Some((operation, _)) = t.removed.get(&to) {
                     by_operation.entry(*operation).or_default().push(format!(
                         "`{}` (`{field}: {}` at {})",
                         self.name(*source),
-                        self.name(link.to),
-                        self.sources.position(link.reference.span)
+                        self.name(to),
+                        self.sources.position(reference.span)
                     ));
                 }
             }
