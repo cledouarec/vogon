@@ -3,7 +3,7 @@ id: tdd-cycle
 name: Test-driven development cycle
 status: draft
 description: Red, green, refactor.
-inputs: [design-document]
+inputs: [corp:design-document]
 outputs: []
 entry_criteria: []
 exit_criteria: []

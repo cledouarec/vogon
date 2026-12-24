@@ -2,19 +2,22 @@
 
 use crate::diagnostic::{Code, Diagnostic};
 use crate::load::visit_references;
-use crate::model::{Status, Target, Workspace};
+use crate::model::{Status, Workspace};
 
 pub(super) fn check(workspace: &Workspace, diagnostics: &mut Vec<Diagnostic>) {
     for element in workspace.elements.values() {
         let source = element.id();
         let status = element.common().status;
-        visit_references(element, &mut |reference, _| {
-            let Target::Local(id) = &reference.target else {
+        visit_references(element, &mut |reference, expect| {
+            // An element of the base process that a tailoring operation
+            // removes or uses as a landmark is not used by the process.
+            if expect.inherited {
+                return;
+            }
+            let Some(target) = workspace.get(&reference.target) else {
                 return;
             };
-            let Some(target) = workspace.elements.get(id) else {
-                return;
-            };
+            let id = &reference.target;
             let state = match target.common().status {
                 Status::Deprecated => {
                     diagnostics.push(

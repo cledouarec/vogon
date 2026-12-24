@@ -1,0 +1,5 @@
+kind: role
+id: writer
+name: Writer
+status: draft
+description: Never referenced in its own workspace.

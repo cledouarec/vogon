@@ -362,6 +362,16 @@ Elements of a dependency are referenced with the alias as a prefix:
 `corp:architect`. Elements of the current workspace are referenced without a
 prefix.
 
+- `path` is the directory of the dependency, relative to the directory of the
+  manifest. It holds the manifest of the dependency, named `vogon.yaml`.
+- Dependencies are loaded recursively. A workspace reached through several
+  paths is loaded once. A cycle of dependencies is an error.
+- A workspace sees the elements of its own dependencies only: to reference an
+  element of a dependency of a dependency, declare that workspace with an
+  alias too.
+- Errors in a dependency are reported, its warnings are not: they belong to
+  the authors of the dependency, who check it on its own.
+
 ### Extending a Process
 
 ```yaml
@@ -503,6 +513,7 @@ least one test that triggers it.
 | E0103 | Reference to an element of the wrong kind. |
 | E0104 | Task or activity contained by more than one parent. |
 | E0105 | Unknown dependency alias. |
+| E0106 | Cycle in dependencies. |
 | E0201 | Cycle in forward links. |
 | E0202 | Forward link between non-sibling elements. |
 | E0203 | Feedback or rework link to an element that is not upstream. |

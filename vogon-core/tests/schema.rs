@@ -43,7 +43,10 @@ fn validator() -> jsonschema::Validator {
 #[test]
 fn element_files_that_load_are_valid() {
     let validator = validator();
-    for (path, value) in element_files(&fixture("valid")) {
+    let files = ["valid", "dependency"]
+        .into_iter()
+        .flat_map(|name| element_files(&fixture(name)));
+    for (path, value) in files {
         let errors: Vec<String> = validator
             .iter_errors(&value)
             .map(|e| e.to_string())

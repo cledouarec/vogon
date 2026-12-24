@@ -3,11 +3,11 @@ id: write-threat-model
 name: Write the threat model
 status: draft
 description: List the threats and their mitigations.
-inputs: [design-document]
+inputs: [corp:design-document]
 outputs: []
 entry_criteria: []
 exit_criteria: []
-after: []
+after: [corp:write-design]
 feedback: []
 rework: []
 responsibilities:

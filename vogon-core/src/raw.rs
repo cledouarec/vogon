@@ -243,7 +243,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Entries<V> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawDependency {
-    pub(crate) path: String,
+    pub(crate) path: Spanned<String>,
 }
 
 /// `vogon.yaml`.

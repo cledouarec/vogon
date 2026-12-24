@@ -1,0 +1,16 @@
+kind: task
+id: unit-testing
+name: Unit testing
+status: approved
+description: Unit testing.
+inputs: [design-document]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [developer]
+  accountable: quality-manager
+guidance: []

@@ -1,0 +1,7 @@
+vogon: 1
+name: project
+responsibility_model: rasic
+sources: []
+dependencies:
+  corp:
+    path: corp

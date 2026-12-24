@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use miette::{GraphicalReportHandler, GraphicalTheme};
-use vogon_core::model::{Description, Element, Structure, TailoringOperation, Target};
+use vogon_core::model::{Description, Element, Id, Structure, TailoringOperation, Target};
 use vogon_core::{CheckOptions, Code, Level, Loaded, check, diagnostic};
 
 fn fixture(name: &str) -> PathBuf {
@@ -583,6 +583,105 @@ fn e0105_unknown_alias() {
     "#);
 }
 #[test]
+fn e0001_missing_dependency() {
+    let rendered = errors("e0001-missing-dependency", &[Code::E0001]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0001
+
+      × manifest `../nowhere/vogon.yaml` of dependency `corp` not found
+       ╭─[vogon.yaml:7:11]
+     6 │   corp:
+     7 │     path: ../nowhere
+       ·           ─────┬────
+       ·                ╰── no `vogon.yaml` in this directory
+       ╰────
+      help: fix the path, relative to the directory of the manifest
+    ");
+}
+#[test]
+fn e0106_dependency_cycle() {
+    let rendered = errors("e0106-dependency-cycle", &[Code::E0106]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0106
+
+      × cycle in dependencies: `project` depends on `corporate`, which depends on
+      │ `project`
+       ╭─[corp/vogon.yaml:7:11]
+     6 │   project:
+     7 │     path: ..
+       ·           ─┬
+       ·            ╰── leads back to `project`
+       ╰────
+      help: a workspace cannot depend on itself, even through other workspaces;
+            remove one of the dependencies of the cycle
+    ");
+}
+#[test]
+fn references_to_a_dependency_are_resolved() {
+    // The roles of `corp` are never referenced in `corp` itself: its
+    // warnings are not reported.
+    let rendered = errors("dependency-references", &[Code::E0101, Code::E0103]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0101
+
+      × unresolved reference `corp:missing`
+       ╭─[task.yaml:6:10]
+     5 │ description: References elements of the dependency.
+     6 │ inputs: [corp:missing, corp:architect]
+       ·          ──────┬─────
+       ·                ╰── no element `missing` in dependency `corp`
+     7 │ outputs: []
+       ╰────
+      help: declare a work product with this id, or fix the reference
+    vogon::E0103
+
+      × `corp:architect` is a role, expected a work product
+       ╭─[task.yaml:6:24]
+     5 │ description: References elements of the dependency.
+     6 │ inputs: [corp:missing, corp:architect]
+       ·                        ───────┬──────
+       ·                               ╰── expected a work product
+     7 │ outputs: []
+       ╰────
+      help: `corp:architect` is defined at corp/architect.yaml:2:5
+    ");
+}
+#[test]
+fn errors_of_a_dependency_are_reported() {
+    let rendered = errors("dependency-errors", &[Code::E0101]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0101
+
+      × unresolved reference `architect`
+       ╭─[corp/product.yaml:5:8]
+     4 │ status: draft
+     5 │ owner: architect
+       ·        ────┬────
+       ·            ╰── no element `architect` in this workspace
+     6 │ description: Owned by an undeclared role.
+       ╰────
+      help: declare a role with this id, or fix the reference
+    ");
+}
+#[test]
+fn status_rules_apply_to_references_to_a_dependency() {
+    // `corp:old-task` is deprecated, but removing it does not use it.
+    let rendered = errors("dependency-status", &[Code::E0401]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0401
+
+      × approved `write-code` references `corp:writer`, which is a draft
+        ╭─[task.yaml:15:16]
+     14 │   responsible: [corp:architect]
+     15 │   accountable: corp:writer
+        ·                ─────┬─────
+        ·                     ╰── `corp:writer` is not approved
+     16 │ guidance: []
+        ╰────
+      help: approve `corp:writer` first, or move `write-code` back to `review`
+    ");
+}
+#[test]
 fn e0301_no_responsible() {
     let rendered = errors("e0301-no-responsible", &[Code::E0301]);
     insta::assert_snapshot!(rendered, @r#"
@@ -1099,4 +1198,65 @@ fn missing_manifest_is_reported_by_its_name() {
         loaded.diagnostics[0].message(),
         "manifest `acme.yaml` not found"
     );
+}
+
+fn manifest_with_dependencies(name: &str, dependencies: &[(&str, &str)]) -> Vec<u8> {
+    let entries: Vec<String> = dependencies
+        .iter()
+        .map(|(alias, path)| format!("{alias}: {{ path: \"{path}\" }}"))
+        .collect();
+    format!(
+        "vogon: 1\nname: {name}\nresponsibility_model: rasic\nsources: [\"*.yaml\"]\ndependencies: {{ {} }}\n",
+        entries.join(", ")
+    )
+    .into_bytes()
+}
+
+#[test]
+fn workspace_depending_on_itself_is_a_cycle() {
+    let dir = workspace(&[(
+        "vogon.yaml",
+        &manifest_with_dependencies("tmp", &[("me", ".")]),
+    )]);
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0106]);
+    assert_eq!(
+        loaded.diagnostics[0].message(),
+        "cycle in dependencies: `tmp` depends on itself"
+    );
+}
+
+#[test]
+fn dependency_reached_through_several_paths_is_loaded_once() {
+    let dir = workspace(&[
+        (
+            "vogon.yaml",
+            &manifest_with_dependencies("root", &[("a", "a"), ("b", "b")]),
+        ),
+        ("a/vogon.yaml", &manifest_with_dependencies("a", &[("c", "../c")])),
+        ("b/vogon.yaml", &manifest_with_dependencies("b", &[("c", "../a/../c")])),
+        ("c/vogon.yaml", &manifest_with_dependencies("c", &[])),
+        (
+            "c/bad.yaml",
+            b"kind: work_product\nid: bad\nname: B\nstatus: draft\nowner: nobody\ndescription: B.\n",
+        ),
+    ]);
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0101]);
+    let label = loaded.diagnostics[0].label().unwrap();
+    assert_eq!(loaded.sources.position(label.span), "c/bad.yaml:5:8");
+}
+
+#[test]
+fn valid_workspace_holds_its_dependencies() {
+    let workspace = load("valid").workspace.unwrap();
+    let corp = &workspace.dependencies[&Id::new("corp").unwrap()];
+    assert_eq!(corp.manifest.name, "corporate-processes");
+    let target = Target::External {
+        alias: Id::new("corp").unwrap(),
+        id: Id::new("software-development").unwrap(),
+    };
+    assert!(matches!(workspace.get(&target), Some(Element::Process(_))));
 }
