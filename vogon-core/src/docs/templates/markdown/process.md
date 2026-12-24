@@ -23,6 +23,18 @@
 
 {{ resolved.flow_legend }}
 {%- endif %}
+{%- if resolved.matrix %}
+
+## Responsibilities
+
+| Task |{% for role in resolved.matrix.roles %} {{ <link l={role}/> }} |{% endfor %}
+| --- |{% for role in resolved.matrix.roles %} --- |{% endfor %}
+{%- for row in resolved.matrix.rows %}
+| {{ <link l={row.task}/> }} |{% for letter in row.letters %} {{ letter }} |{% endfor %}
+{%- endfor %}
+
+{{ resolved.matrix.legend }}
+{%- endif %}
 {%- if resolved.details %}
 
 ## Details

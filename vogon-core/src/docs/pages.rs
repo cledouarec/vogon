@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::directory;
 use super::flow;
 use super::markdown::{block, one_line, shift_headings};
+use super::matrix;
 use crate::model::{
     Activity, ActivityLevel, BackwardLink, Common, Description, Element, Guidance, GuidanceType,
     Id, Kind, Process, Reference, ResponsibilityModel, Role, Status, Structure, Target, Task,
@@ -173,6 +174,19 @@ pub(super) struct TreeItem {
     link: Link,
 }
 
+#[derive(Debug, Serialize)]
+pub(super) struct Matrix {
+    roles: Vec<Link>,
+    rows: Vec<MatrixRow>,
+    legend: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub(super) struct MatrixRow {
+    task: Link,
+    letters: Vec<&'static str>,
+}
+
 /// A task or an activity detailed in the page of a process.
 #[derive(Debug, Serialize)]
 pub(super) struct Detail {
@@ -188,6 +202,7 @@ pub(super) struct ProcessTree {
     tree: Vec<TreeItem>,
     flow: Option<String>,
     flow_legend: &'static str,
+    matrix: Option<Matrix>,
     details: Vec<Detail>,
 }
 
@@ -523,6 +538,18 @@ impl<'w> Site<'w> {
                 link: tree_item(node_id, node),
             })
             .collect();
+        let matrix = matrix::matrix(resolved).map(|matrix| Matrix {
+            roles: matrix.roles.iter().map(|role| self.link(role)).collect(),
+            rows: matrix
+                .rows
+                .into_iter()
+                .map(|(task, letters)| MatrixRow {
+                    task: self.node_link(id, task, &resolved.nodes[task]),
+                    letters,
+                })
+                .collect(),
+            legend: matrix::legend(self.model()),
+        });
         let scope = Some((id, resolved));
         let details = walked
             .iter()
@@ -559,6 +586,7 @@ impl<'w> Site<'w> {
             tree,
             flow: flow::diagram(resolved),
             flow_legend: flow::LEGEND,
+            matrix,
             details,
         }
     }
