@@ -13,6 +13,7 @@
 //! [`pages`] computes what each page shows; Tera templates embedded in the
 //! crate (`templates/markdown`) write it.
 
+mod flow;
 mod markdown;
 mod pages;
 

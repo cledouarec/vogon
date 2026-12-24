@@ -15,6 +15,14 @@
 
 {% for item in resolved.tree %}{% if not loop.first %}
 {% endif %}{{ item.indent }}- {{ <link l={item.link}/> }}{% else %}None.{% endfor %}
+{%- if resolved.flow %}
+
+## Flow
+
+{{ resolved.flow }}
+
+{{ resolved.flow_legend }}
+{%- endif %}
 {%- if resolved.details %}
 
 ## Details

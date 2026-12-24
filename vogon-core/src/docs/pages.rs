@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::directory;
+use super::flow;
 use super::markdown::{block, one_line, shift_headings};
 use crate::model::{
     Activity, ActivityLevel, BackwardLink, Common, Description, Element, Guidance, GuidanceType,
@@ -185,6 +186,8 @@ pub(super) struct Detail {
 #[derive(Debug, Serialize)]
 pub(super) struct ProcessTree {
     tree: Vec<TreeItem>,
+    flow: Option<String>,
+    flow_legend: &'static str,
     details: Vec<Detail>,
 }
 
@@ -552,7 +555,12 @@ impl<'w> Site<'w> {
                 }
             })
             .collect();
-        ProcessTree { tree, details }
+        ProcessTree {
+            tree,
+            flow: flow::diagram(resolved),
+            flow_legend: flow::LEGEND,
+            details,
+        }
     }
 
     fn task_body(&self, level: usize, scope: Scope<'_>, task: &resolved::Task) -> TaskBody {
