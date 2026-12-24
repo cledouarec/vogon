@@ -1,0 +1,18 @@
+kind: task
+id: review-design
+name: Review the design
+status: approved
+description: Review the design.
+inputs: [design-document]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: [write-design]
+feedback: []
+rework:
+  - to: write-design
+    condition: The review rejects the design.
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+guidance: []

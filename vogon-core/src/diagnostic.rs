@@ -49,6 +49,7 @@ codes! {
     E0103: "Reference to an element of the wrong kind.",
     E0104: "Task or activity contained by more than one parent.",
     E0105: "Unknown dependency alias.",
+    E0106: "Cycle in dependencies.",
     E0201: "Cycle in forward links.",
     E0202: "Forward link between non-sibling elements.",
     E0203: "Feedback or rework link to an element that is not upstream.",

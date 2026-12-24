@@ -1,0 +1,5 @@
+kind: role
+id: owner
+name: Owner
+status: draft
+description: Owns the processes.

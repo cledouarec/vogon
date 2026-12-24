@@ -5,6 +5,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_saphyr::{Error as YamlError, Location, MessageFormatter, Spanned, UserMessageFormatter};
@@ -87,12 +88,20 @@ pub fn load(manifest: &Path) -> Result<Loaded, LoadError> {
         sources: Sources::default(),
         diagnostics: Vec::new(),
         lints: Lints::default(),
+        display_root: directory_of(manifest).to_owned(),
+        loaded: BTreeMap::new(),
+        stack: Vec::new(),
     };
-    let workspace = loader.run(manifest)?;
+    let name = manifest
+        .file_name()
+        .map_or_else(|| manifest.to_string_lossy(), |name| name.to_string_lossy())
+        .into_owned();
+    let workspace = loader.workspace(manifest, name)?;
     let Loader {
         sources,
         mut diagnostics,
         lints,
+        ..
     } = loader;
     diagnostics.sort_by_key(|d| (d.label().map(|l| (l.span.source, l.span.offset)), d.code()));
     let workspace = workspace.filter(|_| diagnostics.iter().all(|d| d.level() != Level::Error));
@@ -104,27 +113,71 @@ pub fn load(manifest: &Path) -> Result<Loaded, LoadError> {
     })
 }
 
+/// Directory of a manifest file. `Path::parent` is empty for a bare file name.
+fn directory_of(manifest: &Path) -> &Path {
+    match manifest.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    }
+}
+
+/// Dependencies of a workspace by alias; `None` when the dependency could not
+/// be loaded (the problem is already reported).
+type LoadedDependencies = BTreeMap<Id, Option<Arc<Workspace>>>;
+
 struct Loader {
     sources: Sources,
     diagnostics: Vec<Diagnostic>,
     lints: Lints,
+    /// Directory of the manifest given to [`load`]: file names in
+    /// diagnostics are relative to it, including files of dependencies.
+    display_root: PathBuf,
+    /// Dependencies already loaded, by canonical manifest path; `None` when
+    /// invalid.
+    loaded: BTreeMap<PathBuf, Option<Arc<Workspace>>>,
+    /// Workspaces being loaded, outermost first: canonical manifest path and
+    /// workspace name.
+    stack: Vec<(PathBuf, String)>,
 }
 
 impl Loader {
-    fn run(&mut self, manifest_path: &Path) -> Result<Option<Workspace>, LoadError> {
-        // `Path::parent` is empty for a bare file name.
-        let root = match manifest_path.parent() {
-            Some(parent) if !parent.as_os_str().is_empty() => parent,
-            _ => Path::new("."),
-        };
+    /// Loads the workspace of a manifest, `name` being the manifest as shown
+    /// in diagnostics, and its dependencies first.
+    fn workspace(
+        &mut self,
+        manifest_path: &Path,
+        name: String,
+    ) -> Result<Option<Workspace>, LoadError> {
+        let root = directory_of(manifest_path);
         tracing::info!("loading the workspace of `{}`", manifest_path.display());
-        let Some(manifest) = self.load_manifest(manifest_path, root)? else {
+        let Some(manifest) = self.load_manifest(manifest_path, root, name)? else {
             return Ok(None);
         };
-        self.lints = manifest.lints.clone();
+        if self.stack.is_empty() {
+            self.lints = manifest.lints.clone();
+        }
+        let canonical =
+            fs::canonicalize(manifest_path).map_err(|e| LoadError::new(manifest_path, e))?;
+        self.stack.push((canonical, manifest.name.clone()));
+        let workspace = self.workspace_content(manifest_path, root, manifest);
+        self.stack.pop();
+        workspace
+    }
+
+    fn workspace_content(
+        &mut self,
+        manifest_path: &Path,
+        root: &Path,
+        manifest: Manifest,
+    ) -> Result<Option<Workspace>, LoadError> {
+        let mut dependencies = LoadedDependencies::new();
+        for dependency in &manifest.dependencies {
+            let loaded = self.dependency(root, dependency)?;
+            dependencies.insert(dependency.alias.clone(), loaded);
+        }
         let mut elements = Vec::new();
         let mut complete = true;
-        let files = discover(root, manifest_path, &manifest.sources)?;
+        let files = discover(root, &self.display_root, manifest_path, &manifest.sources)?;
         tracing::info!("{} element files matched by the sources", files.len());
         for (name, path) in files {
             tracing::debug!("loading `{name}`");
@@ -142,6 +195,7 @@ impl Loader {
         let errors = self.error_count();
         let elements = Resolver {
             manifest: &manifest,
+            dependencies: &dependencies,
             sources: &self.sources,
             diagnostics: &mut self.diagnostics,
         }
@@ -150,10 +204,14 @@ impl Loader {
             root: root.to_owned(),
             manifest,
             elements,
+            dependencies: dependencies
+                .into_iter()
+                .filter_map(|(alias, workspace)| Some((alias, workspace?)))
+                .collect(),
         };
         if self.error_count() == errors {
             // The semantic rules assume that every reference resolves.
-            validate::validate(&workspace, &mut self.diagnostics);
+            validate::validate(&workspace, &self.sources, &mut self.diagnostics);
         }
         Ok(Some(workspace))
     }
@@ -163,6 +221,74 @@ impl Loader {
             .iter()
             .filter(|d| d.level() == Level::Error)
             .count()
+    }
+
+    /// Loads a dependency of the workspace in `root`, once per workspace.
+    /// Only its errors are reported: its warnings are the business of its
+    /// own authors.
+    fn dependency(
+        &mut self,
+        root: &Path,
+        dependency: &Dependency,
+    ) -> Result<Option<Arc<Workspace>>, LoadError> {
+        let alias = &dependency.alias;
+        let path = root.join(&dependency.path).join(MANIFEST);
+        let name = display_name(&self.display_root, &path);
+        if !path.is_file() {
+            self.diagnostics.push(
+                Diagnostic::new(
+                    Code::E0001,
+                    format!("manifest `{name}` of dependency `{alias}` not found"),
+                )
+                .with_label(
+                    dependency.span,
+                    format!("no `{MANIFEST}` in this directory"),
+                )
+                .with_help("fix the path, relative to the directory of the manifest"),
+            );
+            return Ok(None);
+        }
+        let canonical = fs::canonicalize(&path).map_err(|e| LoadError::new(&path, e))?;
+        if let Some(start) = self.stack.iter().position(|(p, _)| *p == canonical) {
+            let names: Vec<&str> = self.stack[start..]
+                .iter()
+                .map(|(_, n)| n.as_str())
+                .collect();
+            let message = match names.as_slice() {
+                [only] => format!("`{only}` depends on itself"),
+                [first, rest @ ..] => {
+                    let mut message = format!("`{first}`");
+                    for name in rest {
+                        message.push_str(&format!(" depends on `{name}`, which"));
+                    }
+                    message.push_str(&format!(" depends on `{first}`"));
+                    message
+                }
+                [] => unreachable!("the stack holds the workspace being loaded"),
+            };
+            self.diagnostics.push(
+                Diagnostic::new(Code::E0106, format!("cycle in dependencies: {message}"))
+                    .with_label(dependency.span, format!("leads back to `{}`", names[0]))
+                    .with_help("a workspace cannot depend on itself, even through other workspaces; remove one of the dependencies of the cycle"),
+            );
+            return Ok(None);
+        }
+        if let Some(loaded) = self.loaded.get(&canonical) {
+            return Ok(loaded.clone());
+        }
+        tracing::debug!("loading dependency `{alias}`");
+        let start = self.diagnostics.len();
+        let workspace = self.workspace(&path, name)?;
+        let errors: Vec<Diagnostic> = self
+            .diagnostics
+            .split_off(start)
+            .into_iter()
+            .filter(|d| d.level() == Level::Error)
+            .collect();
+        let workspace = workspace.filter(|_| errors.is_empty()).map(Arc::new);
+        self.diagnostics.extend(errors);
+        self.loaded.insert(canonical, workspace.clone());
+        Ok(workspace)
     }
 
     fn read(&mut self, path: &Path, name: &str, code: Code) -> Result<Option<SourceId>, LoadError> {
@@ -183,11 +309,12 @@ impl Loader {
         }
     }
 
-    fn load_manifest(&mut self, path: &Path, root: &Path) -> Result<Option<Manifest>, LoadError> {
-        let name = path
-            .file_name()
-            .map_or_else(|| path.to_string_lossy(), |name| name.to_string_lossy())
-            .into_owned();
+    fn load_manifest(
+        &mut self,
+        path: &Path,
+        root: &Path,
+        name: String,
+    ) -> Result<Option<Manifest>, LoadError> {
         if !path.is_file() {
             self.diagnostics.push(
                 Diagnostic::new(Code::E0001, format!("manifest `{name}` not found"))
@@ -281,9 +408,10 @@ fn is_blank_line(line: &str) -> bool {
 }
 
 /// Files matched by the source patterns, sorted by name, without duplicates
-/// and without the manifest.
+/// and without the manifest. Names are relative to `display_root`.
 fn discover(
     root: &Path,
+    display_root: &Path,
     manifest: &Path,
     patterns: &[String],
 ) -> Result<Vec<(String, PathBuf)>, LoadError> {
@@ -318,7 +446,7 @@ fn discover(
             }
             files
                 .entry(canonical)
-                .or_insert_with(|| (display_name(root, &path), path));
+                .or_insert_with(|| (display_name(display_root, &path), path));
         }
     }
     let mut files: Vec<_> = files.into_values().collect();
@@ -326,15 +454,22 @@ fn discover(
     Ok(files)
 }
 
-/// Path relative to the root when possible, with `/` separators.
+/// Path relative to the root when possible, with `/` separators, and without
+/// the `dir/..` pairs that paths of dependencies accumulate.
 fn display_name(root: &Path, path: &Path) -> String {
     let relative = path.strip_prefix(root).unwrap_or(path);
-    let mut parts = Vec::new();
+    let mut parts: Vec<String> = Vec::new();
     for component in relative.components() {
         match component {
             Component::CurDir => {}
             Component::Normal(part) => parts.push(part.to_string_lossy().into_owned()),
-            Component::ParentDir => parts.push("..".to_owned()),
+            Component::ParentDir => {
+                if parts.last().is_some_and(|last| last != "..") {
+                    parts.pop();
+                } else {
+                    parts.push("..".to_owned());
+                }
+            }
             Component::RootDir | Component::Prefix(_) => {
                 return path.to_string_lossy().replace('\\', "/");
             }
@@ -454,7 +589,8 @@ impl Converter<'_> {
             match Id::new(&alias.value) {
                 Some(id) => dependencies.push(Dependency {
                     alias: id,
-                    path: PathBuf::from(dependency.path),
+                    path: PathBuf::from(&dependency.path.value),
+                    span: self.span(&dependency.path.referenced),
                 }),
                 None => {
                     self.error(
@@ -626,6 +762,30 @@ impl Converter<'_> {
         all.into_iter().collect()
     }
 
+    /// A reference that builds the tree of a process (`contains`, `add`,
+    /// `with`): it designates an element of this workspace. The structure
+    /// is owned by the parents, so an element of a dependency is reused
+    /// through `extends` only.
+    fn local_reference(&mut self, raw: &Ref) -> Option<Reference> {
+        if raw.value.contains(':') {
+            let span = self.span(&raw.referenced);
+            self.diagnostics.push(
+                Diagnostic::new(Code::E0006, format!("invalid reference `{}`", raw.value))
+                    .with_label(span, "an element of this workspace, without alias")
+                    .with_help(
+                        "the tree of a process is built from elements of its own workspace; reuse the tree of a dependency with `extends`",
+                    ),
+            );
+            return None;
+        }
+        self.reference(raw)
+    }
+
+    fn local_references(&mut self, raw: &[Ref]) -> Option<Vec<Reference>> {
+        let all: Vec<_> = raw.iter().map(|r| self.local_reference(r)).collect();
+        all.into_iter().collect()
+    }
+
     fn links(&mut self, raw: Vec<RawBackwardLink>) -> Option<Vec<BackwardLink>> {
         let all: Vec<_> = raw
             .into_iter()
@@ -708,7 +868,7 @@ impl Converter<'_> {
 
     fn activity(&mut self, raw: RawActivity) -> Option<Element> {
         let common = self.common(raw.id, raw.name, raw.status, raw.description, raw.tags);
-        let contains = self.references(&raw.contains);
+        let contains = self.local_references(&raw.contains);
         let after = self.references(&raw.after);
         Some(Element::Activity(Activity {
             common: common?,
@@ -723,9 +883,9 @@ impl Converter<'_> {
         let common = self.common(raw.id, raw.name, raw.status, raw.description, raw.tags);
         let owner = self.reference(&raw.owner);
         let structure = match (raw.contains, raw.extends, raw.tailoring) {
-            (Some(contains), None, None) => {
-                self.references(&contains.value).map(Structure::Contains)
-            }
+            (Some(contains), None, None) => self
+                .local_references(&contains.value)
+                .map(Structure::Contains),
             (None, Some(base), Some(tailoring)) => {
                 let base = self.reference(&base);
                 let operations: Vec<_> = tailoring
@@ -871,7 +1031,11 @@ impl Converter<'_> {
                 _ => {}
             }
         }
-        let target = self.reference(&target);
+        let target = if name == "add" {
+            self.local_reference(&target)
+        } else {
+            self.reference(&target)
+        };
         if !valid {
             return None;
         }
@@ -889,7 +1053,7 @@ impl Converter<'_> {
                 Some(TailoringOperation::Remove { target: target? })
             }
             ("replace", None, None, Some(with), None) => {
-                let with = self.reference(&with);
+                let with = self.local_reference(&with);
                 Some(TailoringOperation::Replace {
                     target: target?,
                     with: with?,
@@ -943,8 +1107,19 @@ impl Converter<'_> {
             None => Some(None),
         };
         let guidance = self.optional_references(raw.guidance);
-        let contains = self.optional_references(raw.contains);
+        let no_contains = match raw.contains {
+            Some(contains) => {
+                self.shape_error(
+                    "`contains` cannot be overridden",
+                    &contains.referenced,
+                    "change the children of an inherited activity with `add`, `remove` and `replace`",
+                );
+                None
+            }
+            None => Some(()),
+        };
         let description = raw.description.map(|d| self.description(d));
+        no_contains?;
         Some(OverrideFields {
             name: raw.name,
             status: raw.status.map(status_of),
@@ -960,7 +1135,6 @@ impl Converter<'_> {
             responsibilities: responsibilities?,
             guidance: guidance?,
             level: raw.level.map(level_of),
-            contains: contains?,
         })
     }
 }
@@ -986,39 +1160,42 @@ fn level_of(raw: RawActivityLevel) -> ActivityLevel {
 
 /// What a reference must designate.
 #[derive(Clone, Copy)]
-pub(crate) enum Expect {
-    /// A local reference must resolve to one of these kinds.
-    Kinds(&'static [Kind]),
-    /// Resolved later (tailoring of a base process): only the alias is checked.
-    AliasOnly,
+pub(crate) struct Expect {
+    /// Kinds the designated element may have.
+    pub(crate) kinds: &'static [Kind],
+    /// The reference designates an element of the base process, which a
+    /// tailoring operation changes or uses as a landmark (`remove`, `to`,
+    /// `position`...). The tailored process does not depend on it.
+    pub(crate) inherited: bool,
 }
 
-const ROLE: Expect = Expect::Kinds(&[Kind::Role]);
-const WORK_PRODUCT: Expect = Expect::Kinds(&[Kind::WorkProduct]);
-const GUIDANCE: Expect = Expect::Kinds(&[Kind::Guidance]);
-const TASK: Expect = Expect::Kinds(&[Kind::Task]);
-const NODE: Expect = Expect::Kinds(&[Kind::Task, Kind::Activity]);
-const PROCESS: Expect = Expect::Kinds(&[Kind::Process]);
+impl Expect {
+    const fn new(kinds: &'static [Kind]) -> Self {
+        Self {
+            kinds,
+            inherited: false,
+        }
+    }
+
+    const fn inherited(kinds: &'static [Kind]) -> Self {
+        Self {
+            kinds,
+            inherited: true,
+        }
+    }
+}
+
+const ROLE: Expect = Expect::new(&[Kind::Role]);
+const WORK_PRODUCT: Expect = Expect::new(&[Kind::WorkProduct]);
+const GUIDANCE: Expect = Expect::new(&[Kind::Guidance]);
+const TASK: Expect = Expect::new(&[Kind::Task]);
+const NODE: Expect = Expect::new(&[Kind::Task, Kind::Activity]);
+const PROCESS: Expect = Expect::new(&[Kind::Process]);
+const INHERITED_NODE: Expect = Expect::inherited(&[Kind::Task, Kind::Activity]);
+const INHERITED_ACTIVITY: Expect = Expect::inherited(&[Kind::Activity]);
 
 /// Calls `f` on every reference of an element, with what it must designate.
 pub(crate) fn visit_references(element: &Element, f: &mut impl FnMut(&Reference, Expect)) {
-    fn all(refs: &[Reference], expect: Expect, f: &mut impl FnMut(&Reference, Expect)) {
-        refs.iter().for_each(|r| f(r, expect));
-    }
-    fn responsibilities(
-        r: &Responsibilities,
-        expect: Expect,
-        f: &mut impl FnMut(&Reference, Expect),
-    ) {
-        all(&r.responsible, expect, f);
-        f(&r.accountable, expect);
-        all(&r.support, expect, f);
-        all(&r.consulted, expect, f);
-        all(&r.informed, expect, f);
-    }
-    fn links(links: &[BackwardLink], expect: Expect, f: &mut impl FnMut(&Reference, Expect)) {
-        links.iter().for_each(|l| f(&l.to, expect));
-    }
     match element {
         Element::Role(_) | Element::Guidance(_) => {}
         Element::WorkProduct(e) => {
@@ -1029,9 +1206,9 @@ pub(crate) fn visit_references(element: &Element, f: &mut impl FnMut(&Reference,
             all(&e.inputs, WORK_PRODUCT, f);
             all(&e.outputs, WORK_PRODUCT, f);
             all(&e.after, NODE, f);
-            links(&e.feedback, TASK, f);
-            links(&e.rework, TASK, f);
-            responsibilities(&e.responsibilities, ROLE, f);
+            links(&e.feedback, f);
+            links(&e.rework, f);
+            responsibilities(&e.responsibilities, f);
             all(&e.guidance, GUIDANCE, f);
         }
         Element::Activity(e) => {
@@ -1053,8 +1230,23 @@ pub(crate) fn visit_references(element: &Element, f: &mut impl FnMut(&Reference,
     }
 }
 
+fn all(refs: &[Reference], expect: Expect, f: &mut impl FnMut(&Reference, Expect)) {
+    refs.iter().for_each(|r| f(r, expect));
+}
+
+fn links(links: &[BackwardLink], f: &mut impl FnMut(&Reference, Expect)) {
+    links.iter().for_each(|l| f(&l.to, TASK));
+}
+
+fn responsibilities(r: &Responsibilities, f: &mut impl FnMut(&Reference, Expect)) {
+    all(&r.responsible, ROLE, f);
+    f(&r.accountable, ROLE);
+    all(&r.support, ROLE, f);
+    all(&r.consulted, ROLE, f);
+    all(&r.informed, ROLE, f);
+}
+
 fn tailoring_references(op: &TailoringOperation, f: &mut impl FnMut(&Reference, Expect)) {
-    let later = Expect::AliasOnly;
     match op {
         TailoringOperation::Add {
             element,
@@ -1062,40 +1254,32 @@ fn tailoring_references(op: &TailoringOperation, f: &mut impl FnMut(&Reference, 
             position,
         } => {
             f(element, NODE);
-            f(to, later);
+            f(to, INHERITED_ACTIVITY);
             if let Position::Before(r) | Position::Following(r) = position {
-                f(r, later);
+                f(r, INHERITED_NODE);
             }
         }
-        TailoringOperation::Remove { target } => f(target, later),
+        TailoringOperation::Remove { target } => f(target, INHERITED_NODE),
         TailoringOperation::Replace { target, with } => {
-            f(target, later);
+            f(target, INHERITED_NODE);
             f(with, NODE);
         }
         TailoringOperation::Override { target, set } => {
-            f(target, later);
+            f(target, INHERITED_NODE);
             let lists = [
-                &set.inputs,
-                &set.outputs,
-                &set.after,
-                &set.guidance,
-                &set.contains,
+                (&set.inputs, WORK_PRODUCT),
+                (&set.outputs, WORK_PRODUCT),
+                (&set.after, NODE),
+                (&set.guidance, GUIDANCE),
             ];
-            for list in lists.into_iter().flatten() {
-                list.iter().for_each(|r| f(r, later));
+            for (list, expect) in lists {
+                all(list.as_deref().unwrap_or_default(), expect, f);
             }
-            for links in [&set.feedback, &set.rework].into_iter().flatten() {
-                links.iter().for_each(|l| f(&l.to, later));
+            for set_links in [&set.feedback, &set.rework].into_iter().flatten() {
+                links(set_links, f);
             }
             if let Some(r) = &set.responsibilities {
-                let all = r
-                    .responsible
-                    .iter()
-                    .chain([&r.accountable])
-                    .chain(&r.support)
-                    .chain(&r.consulted)
-                    .chain(&r.informed);
-                all.for_each(|r| f(r, later));
+                responsibilities(r, f);
             }
         }
     }
@@ -1104,6 +1288,7 @@ fn tailoring_references(op: &TailoringOperation, f: &mut impl FnMut(&Reference, 
 /// Reports E0101 to E0105 on parsed elements.
 struct Resolver<'a> {
     manifest: &'a Manifest,
+    dependencies: &'a LoadedDependencies,
     sources: &'a Sources,
     diagnostics: &'a mut Vec<Diagnostic>,
 }
@@ -1146,48 +1331,54 @@ impl Resolver<'_> {
         reference: &Reference,
         expect: Expect,
     ) -> Option<Diagnostic> {
-        match (&reference.target, expect) {
-            (Target::External { alias, .. }, _) => {
+        let (target, place) = match &reference.target {
+            Target::Local(id) => (elements.get(id), "this workspace".to_owned()),
+            Target::External { alias, id } => {
                 let known = self.manifest.dependencies.iter().any(|d| &d.alias == alias);
-                (!known).then(|| {
-                    Diagnostic::new(Code::E0105, format!("unknown dependency alias `{alias}`"))
-                        .with_label(reference.span, "not declared in the manifest")
-                        .with_help(format!(
-                            "declare `{alias}` under `dependencies` in `{MANIFEST}`, or fix the reference"
-                        ))
-                })
-            }
-            (Target::Local(_), Expect::AliasOnly) => None,
-            (Target::Local(id), Expect::Kinds(kinds)) => {
-                let expected = kinds_text(kinds);
-                match elements.get(id) {
-                    None => Some(
-                        Diagnostic::new(Code::E0101, format!("unresolved reference `{id}`"))
-                            .with_label(
-                                reference.span,
-                                format!("no element `{id}` in this workspace"),
-                            )
+                if !known {
+                    return Some(
+                        Diagnostic::new(Code::E0105, format!("unknown dependency alias `{alias}`"))
+                            .with_label(reference.span, "not declared in the manifest")
                             .with_help(format!(
-                                "declare {expected} with this id, or fix the reference"
+                                "declare `{alias}` under `dependencies` in `{MANIFEST}`, or fix the reference"
                             )),
-                    ),
-                    Some(target) if !kinds.contains(&target.kind()) => Some(
-                        Diagnostic::new(
-                            Code::E0103,
-                            format!(
-                                "`{id}` is {}, expected {expected}",
-                                kinds_text(&[target.kind()])
-                            ),
-                        )
-                        .with_label(reference.span, format!("expected {expected}"))
-                        .with_help(format!(
-                            "`{id}` is defined at {}",
-                            self.sources.position(target.common().span)
-                        )),
-                    ),
-                    Some(_) => None,
+                    );
                 }
+                // A dependency that failed to load is already reported.
+                let dependency = self.dependencies.get(alias)?.as_ref()?;
+                (dependency.elements.get(id), format!("dependency `{alias}`"))
             }
+        };
+        let written = &reference.target;
+        let expected = kinds_text(expect.kinds);
+        match target {
+            None => {
+                let id = match written {
+                    Target::Local(id) | Target::External { id, .. } => id,
+                };
+                Some(
+                    Diagnostic::new(Code::E0101, format!("unresolved reference `{written}`"))
+                        .with_label(reference.span, format!("no element `{id}` in {place}"))
+                        .with_help(format!(
+                            "declare {expected} with this id, or fix the reference"
+                        )),
+                )
+            }
+            Some(target) if !expect.kinds.contains(&target.kind()) => Some(
+                Diagnostic::new(
+                    Code::E0103,
+                    format!(
+                        "`{written}` is {}, expected {expected}",
+                        kinds_text(&[target.kind()])
+                    ),
+                )
+                .with_label(reference.span, format!("expected {expected}"))
+                .with_help(format!(
+                    "`{written}` is defined at {}",
+                    self.sources.position(target.common().span)
+                )),
+            ),
+            Some(_) => None,
         }
     }
 

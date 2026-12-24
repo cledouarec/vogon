@@ -1,0 +1,16 @@
+kind: task
+id: security-audit
+name: Audit the security
+status: approved
+description: Audit the security.
+inputs: [design-document]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: [review-design]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+guidance: []

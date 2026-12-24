@@ -1,0 +1,9 @@
+kind: process
+id: tailored
+name: Tailored
+status: approved
+owner: corp:architect
+description: Removing a deprecated element does not use it.
+extends: corp:base
+tailoring:
+  - remove: corp:old-task

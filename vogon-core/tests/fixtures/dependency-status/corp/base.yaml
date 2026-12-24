@@ -1,0 +1,7 @@
+kind: process
+id: base
+name: Base
+status: approved
+owner: architect
+description: Still contains a deprecated task.
+contains: [old-task]

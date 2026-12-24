@@ -1,0 +1,8 @@
+kind: activity
+id: local-design
+name: Local design
+status: draft
+level: phase
+description: Replaces the corporate design phase.
+contains: [local-write]
+after: []

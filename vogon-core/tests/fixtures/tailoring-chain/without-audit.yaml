@@ -1,0 +1,9 @@
+kind: process
+id: without-audit
+name: Without audit
+status: draft
+owner: corp:quality-manager
+description: The corporate process, without its security audit.
+extends: corp:software-development
+tailoring:
+  - remove: corp:security-audit

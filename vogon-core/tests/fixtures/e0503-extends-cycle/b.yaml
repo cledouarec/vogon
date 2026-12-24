@@ -1,0 +1,8 @@
+kind: process
+id: b
+name: b
+status: draft
+owner: owner
+description: Part of a cycle.
+extends: a
+tailoring: []

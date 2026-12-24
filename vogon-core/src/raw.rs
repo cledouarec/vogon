@@ -53,6 +53,13 @@ fn references_schema(_: &mut SchemaGenerator) -> Schema {
     })
 }
 
+fn ids_schema(_: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "type": "array",
+        "items": { "type": "string", "pattern": ID_PATTERN }
+    })
+}
+
 /// Optional fields of the process are `Option`s with `#[serde(default)]`;
 /// `null` is not a valid value for them, so the schema must not suggest it.
 fn drop_null_defaults(schema: &mut Schema) {
@@ -243,7 +250,7 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Entries<V> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawDependency {
-    pub(crate) path: String,
+    pub(crate) path: Spanned<String>,
 }
 
 /// `vogon.yaml`.
@@ -446,8 +453,8 @@ pub(crate) struct RawActivity {
     pub(crate) tags: Vec<String>,
     /// Informative level.
     pub(crate) level: RawActivityLevel,
-    /// Children, in display order.
-    #[schemars(schema_with = "references_schema")]
+    /// Children, in display order: elements of this workspace.
+    #[schemars(schema_with = "ids_schema")]
     pub(crate) contains: Vec<Ref>,
     /// Sibling elements that must be done first.
     #[schemars(schema_with = "references_schema")]
@@ -486,9 +493,9 @@ pub(crate) struct RawProcess {
     /// Role owning the process.
     #[schemars(schema_with = "reference_schema")]
     pub(crate) owner: Ref,
-    /// Children, in display order.
+    /// Children, in display order: elements of this workspace.
     #[serde(default)]
-    #[schemars(schema_with = "references_schema")]
+    #[schemars(schema_with = "ids_schema")]
     pub(crate) contains: Option<Spanned<Vec<Ref>>>,
     /// Base process.
     #[serde(default)]
@@ -611,9 +618,11 @@ pub(crate) struct RawOverrideFields {
     #[schemars(schema_with = "references_schema")]
     pub(crate) guidance: Option<Vec<Ref>>,
     pub(crate) level: Option<RawActivityLevel>,
+    // Read only to report a dedicated diagnostic: the children of an
+    // inherited activity change through `add`, `remove` and `replace`.
     #[serde(default)]
-    #[schemars(schema_with = "references_schema")]
-    pub(crate) contains: Option<Vec<Ref>>,
+    #[schemars(skip)]
+    pub(crate) contains: Option<Spanned<IgnoredAny>>,
 }
 
 /// One tailoring operation, read as a flat map; the combination of keys is
@@ -639,6 +648,8 @@ impl JsonSchema for RawTailoringOperation {
 
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         let reference = json_schema!({ "type": "string", "pattern": REFERENCE_PATTERN });
+        // Elements placed into the tree belong to this workspace.
+        let id = json_schema!({ "type": "string", "pattern": ID_PATTERN });
         let position = generator.subschema_for::<RawPosition>();
         let set = generator.subschema_for::<RawOverrideFields>();
         json_schema!({
@@ -646,7 +657,7 @@ impl JsonSchema for RawTailoringOperation {
             "oneOf": [
                 {
                     "type": "object",
-                    "properties": { "add": reference, "to": reference, "position": position },
+                    "properties": { "add": id, "to": reference, "position": position },
                     "required": ["add", "to", "position"],
                     "additionalProperties": false
                 },
@@ -658,7 +669,7 @@ impl JsonSchema for RawTailoringOperation {
                 },
                 {
                     "type": "object",
-                    "properties": { "replace": reference, "with": reference },
+                    "properties": { "replace": reference, "with": id },
                     "required": ["replace", "with"],
                     "additionalProperties": false
                 },

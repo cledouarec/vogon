@@ -286,6 +286,10 @@ single mechanism for building and tailoring the tree (an `add` operation
 inserts into a `contains` list), and the order of `contains` is the display
 order of the children in the generated documentation.
 
+Children are elements of the same workspace: `contains`, and the elements that
+`add` and `replace` place into a tree, take ids without alias prefix. The tree
+of a dependency is reused by extending one of its processes.
+
 ## Flow
 
 ### Forward Links
@@ -362,6 +366,16 @@ Elements of a dependency are referenced with the alias as a prefix:
 `corp:architect`. Elements of the current workspace are referenced without a
 prefix.
 
+- `path` is the directory of the dependency, relative to the directory of the
+  manifest. It holds the manifest of the dependency, named `vogon.yaml`.
+- Dependencies are loaded recursively. A workspace reached through several
+  paths is loaded once. A cycle of dependencies is an error.
+- A workspace sees the elements of its own dependencies only: to reference an
+  element of a dependency of a dependency, declare that workspace with an
+  alias too.
+- Errors in a dependency are reported, its warnings are not: they belong to
+  the authors of the dependency, who check it on its own.
+
 ### Extending a Process
 
 ```yaml
@@ -401,6 +415,27 @@ Removing or replacing an element that other elements link to (`after`,
 `feedback`, `rework`) is an **error** until every affected link is rewired
 explicitly with `override`. The diagnostic lists the links to rewire. Vogon
 never rewires a flow on its own.
+
+Rules:
+
+- The base process is resolved first, with its own tailoring when it extends
+  another process. The operations then apply in order, each one to the result
+  of the previous ones.
+- `remove`, `replace` and `override` target an element of the base process
+  that is still in the tree; `add` inserts into an activity of the base
+  process, and its `before` or `following` position designates a child of
+  that activity.
+- An element is the target of one operation at most: the element of
+  `remove`, `replace` and `override`, and the elements placed by `add` and
+  `with`. Changes to one element are written in a single operation.
+- An element appears at most once in the tree of a process, like everywhere
+  else.
+- The fields set by `override` follow the same rules as the fields of an
+  element. Responsibilities set by `override` follow the responsibility model
+  of the workspace that writes them.
+- The flow rules apply to the tree of the tailored process, with the links of
+  the inherited elements, the fields set by `override` and the elements
+  placed by `add` and `replace`.
 
 ### Overriding Fields
 
@@ -457,6 +492,9 @@ Rules:
   not.
 - `id` and `kind` cannot be overridden. To put a different element in the same
   place, use `replace`.
+- `contains` cannot be overridden: the children of an inherited activity
+  change only through `add`, `remove` and `replace`, so that there is a single
+  way to change the tree.
 
 ## Diagnostics
 
@@ -500,6 +538,7 @@ least one test that triggers it.
 | E0103 | Reference to an element of the wrong kind. |
 | E0104 | Task or activity contained by more than one parent. |
 | E0105 | Unknown dependency alias. |
+| E0106 | Cycle in dependencies. |
 | E0201 | Cycle in forward links. |
 | E0202 | Forward link between non-sibling elements. |
 | E0203 | Feedback or rework link to an element that is not upstream. |

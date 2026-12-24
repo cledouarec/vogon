@@ -1,0 +1,14 @@
+kind: process
+id: project-x
+name: Project X
+status: draft
+owner: corp:quality-manager
+description: Extends a tailored process; inherited elements keep their alias.
+extends: without-audit
+tailoring:
+  - add: write-threat-model
+    to: corp:design-phase
+    position: { following: corp:write-design }
+  - override: corp:review-design
+    set:
+      after: [corp:write-design, write-threat-model]

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use miette::{GraphicalReportHandler, GraphicalTheme};
-use vogon_core::model::{Description, Element, Structure, TailoringOperation, Target};
+use vogon_core::model::{Description, Element, Id, Structure, TailoringOperation, Target};
 use vogon_core::{CheckOptions, Code, Level, Loaded, check, diagnostic};
 
 fn fixture(name: &str) -> PathBuf {
@@ -206,6 +206,7 @@ fn e0004_shape() {
             Code::E0004,
             Code::E0004,
             Code::E0004,
+            Code::E0004,
         ],
     );
     insta::assert_snapshot!(rendered, @r#"
@@ -291,6 +292,16 @@ fn e0004_shape() {
         ·     ▲
         ╰────
       help: write one operation per list item
+    vogon::E0004
+
+      × `contains` cannot be overridden
+        ╭─[tailoring-override-contains.yaml:11:17]
+     10 │     set:
+     11 │       contains: [q]
+        ·                 ─
+        ╰────
+      help: change the children of an inherited activity with `add`, `remove` and
+            `replace`
     vogon::E0004
 
       × unknown field `identifier`, expected one of `name`, `status`,
@@ -379,9 +390,29 @@ fn e0005_description_file() {
 fn e0006_invalid_id() {
     let rendered = errors(
         "e0006-invalid-id",
-        &[Code::E0006, Code::E0006, Code::E0006, Code::E0006],
+        &[
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+            Code::E0006,
+        ],
     );
     insta::assert_snapshot!(rendered, @r#"
+    vogon::E0006
+
+      × invalid reference `corp:write-design`
+       ╭─[activity.yaml:7:12]
+     6 │ description: Contains an element of a dependency.
+     7 │ contains: [corp:write-design]
+       ·            ────────┬────────
+       ·                    ╰── an element of this workspace, without alias
+     8 │ after: []
+       ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
     vogon::E0006
 
       × invalid id `Design_Document`
@@ -424,6 +455,29 @@ fn e0006_invalid_id() {
        ·                        ╰── ids use lowercase letters, digits and `-`
        ╰────
       help: write `id`, or `alias:id` for an element of a dependency
+    vogon::E0006
+
+      × invalid reference `corp:write-design`
+        ╭─[process.yaml:9:10]
+      8 │ tailoring:
+      9 │   - add: corp:write-design
+        ·          ────────┬────────
+        ·                  ╰── an element of this workspace, without alias
+     10 │     to: corp:design-phase
+        ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
+    vogon::E0006
+
+      × invalid reference `corp:audit`
+        ╭─[process.yaml:13:11]
+     12 │   - replace: corp:review-design
+     13 │     with: corp:audit
+        ·           ─────┬────
+        ·                ╰── an element of this workspace, without alias
+        ╰────
+      help: the tree of a process is built from elements of its own workspace;
+            reuse the tree of a dependency with `extends`
     "#);
 }
 #[test]
@@ -570,6 +624,105 @@ fn e0105_unknown_alias() {
       help: declare `corp` under `dependencies` in `vogon.yaml`, or fix the
             reference
     "#);
+}
+#[test]
+fn e0001_missing_dependency() {
+    let rendered = errors("e0001-missing-dependency", &[Code::E0001]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0001
+
+      × manifest `../nowhere/vogon.yaml` of dependency `corp` not found
+       ╭─[vogon.yaml:7:11]
+     6 │   corp:
+     7 │     path: ../nowhere
+       ·           ─────┬────
+       ·                ╰── no `vogon.yaml` in this directory
+       ╰────
+      help: fix the path, relative to the directory of the manifest
+    ");
+}
+#[test]
+fn e0106_dependency_cycle() {
+    let rendered = errors("e0106-dependency-cycle", &[Code::E0106]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0106
+
+      × cycle in dependencies: `project` depends on `corporate`, which depends on
+      │ `project`
+       ╭─[corp/vogon.yaml:7:11]
+     6 │   project:
+     7 │     path: ..
+       ·           ─┬
+       ·            ╰── leads back to `project`
+       ╰────
+      help: a workspace cannot depend on itself, even through other workspaces;
+            remove one of the dependencies of the cycle
+    ");
+}
+#[test]
+fn references_to_a_dependency_are_resolved() {
+    // The roles of `corp` are never referenced in `corp` itself: its
+    // warnings are not reported.
+    let rendered = errors("dependency-references", &[Code::E0101, Code::E0103]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0101
+
+      × unresolved reference `corp:missing`
+       ╭─[task.yaml:6:10]
+     5 │ description: References elements of the dependency.
+     6 │ inputs: [corp:missing, corp:architect]
+       ·          ──────┬─────
+       ·                ╰── no element `missing` in dependency `corp`
+     7 │ outputs: []
+       ╰────
+      help: declare a work product with this id, or fix the reference
+    vogon::E0103
+
+      × `corp:architect` is a role, expected a work product
+       ╭─[task.yaml:6:24]
+     5 │ description: References elements of the dependency.
+     6 │ inputs: [corp:missing, corp:architect]
+       ·                        ───────┬──────
+       ·                               ╰── expected a work product
+     7 │ outputs: []
+       ╰────
+      help: `corp:architect` is defined at corp/architect.yaml:2:5
+    ");
+}
+#[test]
+fn errors_of_a_dependency_are_reported() {
+    let rendered = errors("dependency-errors", &[Code::E0101]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0101
+
+      × unresolved reference `architect`
+       ╭─[corp/product.yaml:5:8]
+     4 │ status: draft
+     5 │ owner: architect
+       ·        ────┬────
+       ·            ╰── no element `architect` in this workspace
+     6 │ description: Owned by an undeclared role.
+       ╰────
+      help: declare a role with this id, or fix the reference
+    ");
+}
+#[test]
+fn status_rules_apply_to_references_to_a_dependency() {
+    // `corp:old-task` is deprecated, but removing it does not use it.
+    let rendered = errors("dependency-status", &[Code::E0401]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0401
+
+      × approved `write-code` references `corp:writer`, which is a draft
+        ╭─[task.yaml:15:16]
+     14 │   responsible: [corp:architect]
+     15 │   accountable: corp:writer
+        ·                ─────┬─────
+        ·                     ╰── `corp:writer` is not approved
+     16 │ guidance: []
+        ╰────
+      help: approve `corp:writer` first, or move `write-code` back to `review`
+    ");
 }
 #[test]
 fn e0301_no_responsible() {
@@ -913,8 +1066,317 @@ fn w0202_never_consumed() {
 }
 
 #[test]
+fn e0501_not_inherited() {
+    let rendered = errors(
+        "e0501-not-inherited",
+        &[Code::E0501, Code::E0501, Code::E0501],
+    );
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0501
+
+      × `local-task` is not in the base process `corp:software-development`
+        ╭─[tailored.yaml:9:15]
+      8 │ tailoring:
+      9 │   - override: local-task
+        ·               ─────┬────
+        ·                    ╰── not inherited
+     10 │     set:
+        ╰────
+      help: tailoring operations change the elements of the base process; place a
+            new element with `add`
+    vogon::E0501
+
+      × `corp:unit-testing` is removed with `corp:verification-phase` by an
+      │ earlier operation
+        ╭─[tailored.yaml:13:15]
+     12 │   - remove: corp:verification-phase
+     13 │   - override: corp:unit-testing
+        ·               ────────┬────────
+        ·                       ╰── no longer in the process
+     14 │     set:
+        ╰────
+      help: remove this operation, or the earlier one
+    vogon::E0501
+
+      × `corp:unit-testing` is not a child of `corp:design-phase`
+        ╭─[tailored.yaml:18:25]
+     17 │     to: corp:design-phase
+     18 │     position: { before: corp:unit-testing }
+        ·                         ────────┬────────
+        ·                                 ╰── not in `corp:design-phase`
+        ╰────
+      help: a position is relative to a child of the activity receiving the
+            element
+    ");
+}
+#[test]
+fn e0502_still_linked() {
+    let rendered = errors("e0502-still-linked", &[Code::E0502, Code::E0502]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0502
+
+      × `corp:design-phase` is replaced but still linked
+        ╭─[local-phases.yaml:9:14]
+      8 │ tailoring:
+      9 │   - replace: corp:design-phase
+        ·              ────────┬────────
+        ·                      ╰── 1 link to rewire
+     10 │     with: local-design
+        ╰────
+      help: rewire with `override`: `corp:verification-phase` (`after:
+            corp:design-phase` at ../dependency/verification-phase.yaml:8:9);
+            Vogon never rewires a flow on its own
+    vogon::E0502
+
+      × `corp:write-design` is removed but still linked
+       ╭─[without-design.yaml:9:13]
+     8 │ tailoring:
+     9 │   - remove: corp:write-design
+       ·             ────────┬────────
+       ·                     ╰── 2 links to rewire
+       ╰────
+      help: rewire with `override`: `corp:review-design` (`after: corp:write-
+            design` at ../dependency/review-design.yaml:10:9), `corp:review-
+            design` (`rework: corp:write-design` at ../dependency/review-
+            design.yaml:13:9); Vogon never rewires a flow on its own
+    ");
+}
+#[test]
+fn e0503_extends_cycle() {
+    let rendered = errors("e0503-extends-cycle", &[Code::E0503, Code::E0503]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0503
+
+      × cycle in `extends`: `b` extends `a`, which extends `b`
+       ╭─[b.yaml:7:10]
+     6 │ description: Part of a cycle.
+     7 │ extends: a
+       ·          ┬
+       ·          ╰── closes the cycle
+     8 │ tailoring: []
+       ╰────
+      help: a process cannot extend itself, even through other processes; extend
+            another process, or write its tree with `contains`
+    vogon::E0503
+
+      × cycle in `extends`: `c` extends itself
+       ╭─[c.yaml:7:10]
+     6 │ description: Part of a cycle.
+     7 │ extends: c
+       ·          ┬
+       ·          ╰── closes the cycle
+     8 │ tailoring: []
+       ╰────
+      help: a process cannot extend itself, even through other processes; extend
+            another process, or write its tree with `contains`
+    ");
+}
+#[test]
+fn e0504_several_operations() {
+    let rendered = errors("e0504-several-operations", &[Code::E0504, Code::E0504]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0504
+
+      × `corp:review-design` is the target of several operations
+        ╭─[tailored.yaml:12:13]
+     11 │       after: [corp:write-design]
+     12 │   - remove: corp:review-design
+        ·             ─────────┬────────
+        ·                      ╰── targeted again
+     13 │   - add: new-task
+        ╰────
+      help: an element is targeted by one operation; merge this operation with the
+            first one, at tailored.yaml:9:15
+    vogon::E0504
+
+      × `new-task` is the target of several operations
+        ╭─[tailored.yaml:16:10]
+     15 │     position: last
+     16 │   - add: new-task
+        ·          ────┬───
+        ·              ╰── targeted again
+     17 │     to: corp:verification-phase
+        ╰────
+      help: an element is targeted by one operation; merge this operation with the
+            first one, at tailored.yaml:13:10
+    ");
+}
+#[test]
+fn e0104_placed_twice_by_tailoring() {
+    let rendered = errors("e0104-placed-twice", &[Code::E0104]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0104
+
+      × `checklist` would be twice in the tree of the process
+        ╭─[tailored.yaml:13:11]
+     12 │   - replace: corp:verification-phase
+     13 │     with: review-phase
+        ·           ──────┬─────
+        ·                 ╰── places `checklist` again
+        ╰────
+      help: a task or an activity belongs to exactly one parent; remove one of the
+            places
+    ");
+}
+#[test]
+fn override_fields_follow_the_rules_of_the_target() {
+    let rendered = errors("override-fields", &[Code::E0103, Code::E0103, Code::E0301]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0103
+
+      × `inputs` cannot be set on activity `corp:design-phase`
+        ╭─[tailored.yaml:9:15]
+      8 │ tailoring:
+      9 │   - override: corp:design-phase
+        ·               ────────┬────────
+        ·                       ╰── an activity
+     10 │     set:
+        ╰────
+      help: `inputs` only applies to tasks
+    vogon::E0103
+
+      × `level` cannot be set on task `corp:write-design`
+        ╭─[tailored.yaml:12:15]
+     11 │       inputs: [corp:design-document]
+     12 │   - override: corp:write-design
+        ·               ────────┬────────
+        ·                       ╰── a task
+     13 │     set:
+        ╰────
+      help: `level` only applies to activities
+    vogon::E0301
+
+      × task `corp:review-design` has no responsible role
+        ╭─[tailored.yaml:15:15]
+     14 │       level: activity
+     15 │   - override: corp:review-design
+        ·               ─────────┬────────
+        ·                        ╰── no role in `responsibilities.responsible`
+     16 │     set:
+        ╰────
+      help: list at least one role doing the work in `responsible`
+    ");
+}
+#[test]
+fn flow_rules_apply_to_tailored_processes() {
+    let rendered = errors(
+        "tailored-flow",
+        &[
+            Code::W0201,
+            Code::E0201,
+            Code::W0201,
+            Code::W0201,
+            Code::E0203,
+            Code::E0202,
+        ],
+    );
+    insta::assert_snapshot!(rendered, @"
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/review-design.yaml:6:10]
+     5 │ description: Review the design.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:review-design`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:review-design` comes after, or remove it from the inputs
+    vogon::E0201
+
+      × cycle in forward links: `corp:review-design` is after `corp:write-design`,
+      │ which is after `corp:review-design`
+        ╭─[../dependency/review-design.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [write-design]
+        ·         ──────┬─────
+        ·               ╰── first link of the cycle
+     11 │ feedback: []
+        ╰────
+      help: found in the tailored process `forward`; forward links must be
+            acyclic; remove one of the `after` links of the cycle
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/security-audit.yaml:6:10]
+     5 │ description: Audit the security.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:security-audit`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:security-audit` comes after, or remove it from the inputs
+    vogon::W0201
+
+      ⚠ no upstream task produces `corp:design-document`
+       ╭─[../dependency/unit-testing.yaml:6:10]
+     5 │ description: Unit testing.
+     6 │ inputs: [design-document]
+       ·          ───────┬───────
+       ·                 ╰── consumed by `corp:unit-testing`
+     7 │ outputs: []
+       ╰────
+      help: found in the tailored process `backward`; produce it in a task that
+            `corp:unit-testing` comes after, or remove it from the inputs
+    vogon::E0203
+
+      × feedback link from `corp:write-design` to `corp:review-design`, which is
+      │ not upstream
+        ╭─[backward.yaml:13:15]
+     12 │       feedback:
+     13 │         - to: corp:review-design
+        ·               ─────────┬────────
+        ·                        ╰── `corp:review-design` does not precede `corp:write-design`
+     14 │           condition: The review finds a gap.
+        ╰────
+      help: found in the tailored process `backward`; a backward link goes to a
+            task that comes earlier in the forward links; add the missing `after`
+            links, or fix the target
+    vogon::E0202
+
+      × `new-task` and `corp:write-design` are not siblings
+        ╭─[new-task.yaml:10:9]
+      9 │ exit_criteria: []
+     10 │ after: [corp:write-design]
+        ·         ────────┬────────
+        ·                 ╰── not contained by `corp:verification-phase`
+     11 │ feedback: []
+        ╰────
+      help: found in the tailored process `forward`; `after` only links elements
+            contained by the same parent; order their ancestors instead
+    ");
+}
+#[test]
+fn problem_of_a_local_base_process_is_reported_once() {
+    let rendered = warnings("tailored-local-base", &[Code::W0201]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::W0201
+
+      ⚠ no upstream task produces `plan`
+       ╭─[execute.yaml:6:10]
+     5 │ description: Consumes a plan that no task produces.
+     6 │ inputs: [plan]
+       ·          ──┬─
+       ·            ╰── consumed by `execute`
+     7 │ outputs: []
+       ╰────
+      help: produce it in a task that `execute` comes after, or remove it from the
+            inputs
+    ");
+}
+
+#[test]
 fn activity_order_makes_their_tasks_upstream() {
     let loaded = load("upstream-across-activities");
+    assert_eq!(render(&loaded), "");
+    assert!(loaded.workspace.is_some());
+}
+
+#[test]
+fn tailored_process_can_be_extended() {
+    let loaded = load("tailoring-chain");
     assert_eq!(render(&loaded), "");
     assert!(loaded.workspace.is_some());
 }
@@ -1088,4 +1550,65 @@ fn missing_manifest_is_reported_by_its_name() {
         loaded.diagnostics[0].message(),
         "manifest `acme.yaml` not found"
     );
+}
+
+fn manifest_with_dependencies(name: &str, dependencies: &[(&str, &str)]) -> Vec<u8> {
+    let entries: Vec<String> = dependencies
+        .iter()
+        .map(|(alias, path)| format!("{alias}: {{ path: \"{path}\" }}"))
+        .collect();
+    format!(
+        "vogon: 1\nname: {name}\nresponsibility_model: rasic\nsources: [\"*.yaml\"]\ndependencies: {{ {} }}\n",
+        entries.join(", ")
+    )
+    .into_bytes()
+}
+
+#[test]
+fn workspace_depending_on_itself_is_a_cycle() {
+    let dir = workspace(&[(
+        "vogon.yaml",
+        &manifest_with_dependencies("tmp", &[("me", ".")]),
+    )]);
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0106]);
+    assert_eq!(
+        loaded.diagnostics[0].message(),
+        "cycle in dependencies: `tmp` depends on itself"
+    );
+}
+
+#[test]
+fn dependency_reached_through_several_paths_is_loaded_once() {
+    let dir = workspace(&[
+        (
+            "vogon.yaml",
+            &manifest_with_dependencies("root", &[("a", "a"), ("b", "b")]),
+        ),
+        ("a/vogon.yaml", &manifest_with_dependencies("a", &[("c", "../c")])),
+        ("b/vogon.yaml", &manifest_with_dependencies("b", &[("c", "../a/../c")])),
+        ("c/vogon.yaml", &manifest_with_dependencies("c", &[])),
+        (
+            "c/bad.yaml",
+            b"kind: work_product\nid: bad\nname: B\nstatus: draft\nowner: nobody\ndescription: B.\n",
+        ),
+    ]);
+    let loaded = check(&dir.path().join("vogon.yaml"), CheckOptions::default()).unwrap();
+    let codes: Vec<Code> = loaded.diagnostics.iter().map(|d| d.code()).collect();
+    assert_eq!(codes, [Code::E0101]);
+    let label = loaded.diagnostics[0].label().unwrap();
+    assert_eq!(loaded.sources.position(label.span), "c/bad.yaml:5:8");
+}
+
+#[test]
+fn valid_workspace_holds_its_dependencies() {
+    let workspace = load("valid").workspace.unwrap();
+    let corp = &workspace.dependencies[&Id::new("corp").unwrap()];
+    assert_eq!(corp.manifest.name, "corporate-processes");
+    let target = Target::External {
+        alias: Id::new("corp").unwrap(),
+        id: Id::new("software-development").unwrap(),
+    };
+    assert!(matches!(workspace.get(&target), Some(Element::Process(_))));
 }

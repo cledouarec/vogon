@@ -1,15 +1,13 @@
 //! The loaded workspace, independent from YAML.
 //!
-//! Every reference outside tailoring operations is resolved: a local
-//! reference points to an element of the workspace with an expected kind.
-//! References to dependencies (`alias:id`) use a declared alias; they are
-//! resolved when dependencies are loaded. Tailoring targets and the content of
-//! `override` operations are checked syntactically only: they refer to the
-//! base process and are resolved with it.
+//! Every reference is resolved: a local reference points to an element of
+//! the workspace, a reference `alias:id` to an element of the dependency
+//! with this alias, in both cases with an expected kind.
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::diagnostic::Lints;
 use crate::source::Span;
@@ -277,7 +275,7 @@ pub struct Activity {
     pub common: Common,
     /// Informative level.
     pub level: ActivityLevel,
-    /// Children, in display order.
+    /// Children, in display order. Always local references.
     pub contains: Vec<Reference>,
     /// Sibling elements that must be done first.
     pub after: Vec<Reference>,
@@ -286,7 +284,7 @@ pub struct Activity {
 /// How a process gets its tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Structure {
-    /// The process lists its children.
+    /// The process lists its children, always local references.
     Contains(Vec<Reference>),
     /// The process tailors another process.
     Extends {
@@ -354,8 +352,6 @@ pub struct OverrideFields {
     pub guidance: Option<Vec<Reference>>,
     /// `level`.
     pub level: Option<ActivityLevel>,
-    /// `contains`.
-    pub contains: Option<Vec<Reference>>,
 }
 
 /// An operation tailoring a base process.
@@ -363,7 +359,7 @@ pub struct OverrideFields {
 pub enum TailoringOperation {
     /// Inserts an element of the current workspace into an inherited activity.
     Add {
-        /// Task or activity of the current workspace.
+        /// Task or activity of the current workspace: a local reference.
         element: Reference,
         /// Inherited activity receiving the element.
         to: Reference,
@@ -379,7 +375,7 @@ pub enum TailoringOperation {
     Replace {
         /// Replaced element.
         target: Reference,
-        /// Task or activity of the current workspace.
+        /// Task or activity of the current workspace: a local reference.
         with: Reference,
     },
     /// Replaces fields of an inherited element.
@@ -456,6 +452,8 @@ pub struct Dependency {
     pub alias: Id,
     /// Directory of the dependency, relative to the manifest.
     pub path: PathBuf,
+    /// Location of the path in the manifest.
+    pub span: Span,
 }
 
 /// Content of `vogon.yaml`.
@@ -484,6 +482,20 @@ pub struct Workspace {
     pub manifest: Manifest,
     /// Every element, by id.
     pub elements: BTreeMap<Id, Element>,
+    /// Workspaces of the dependencies, by alias. A workspace reached through
+    /// several paths is loaded once and shared.
+    pub dependencies: BTreeMap<Id, Arc<Workspace>>,
+}
+
+impl Workspace {
+    /// Element designated by `target`: an element of this workspace, or of
+    /// the dependency with the alias.
+    pub fn get(&self, target: &Target) -> Option<&Element> {
+        match target {
+            Target::Local(id) => self.elements.get(id),
+            Target::External { alias, id } => self.dependencies.get(alias)?.elements.get(id),
+        }
+    }
 }
 
 #[cfg(test)]

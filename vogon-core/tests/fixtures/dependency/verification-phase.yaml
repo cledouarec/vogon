@@ -1,0 +1,8 @@
+kind: activity
+id: verification-phase
+name: Verification
+status: approved
+level: phase
+description: Checks the product against its design.
+contains: [unit-testing]
+after: [design-phase]

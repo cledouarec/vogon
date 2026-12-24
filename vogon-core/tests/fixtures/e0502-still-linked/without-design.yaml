@@ -1,0 +1,9 @@
+kind: process
+id: without-design
+name: without-design
+status: draft
+owner: corp:quality-manager
+description: Tailors the corporate process.
+extends: corp:software-development
+tailoring:
+  - remove: corp:write-design

@@ -1,0 +1,16 @@
+kind: task
+id: old-task
+name: Old task
+status: deprecated
+description: Kept for reference.
+inputs: []
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [architect]
+  accountable: writer
+guidance: []

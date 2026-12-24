@@ -12,6 +12,6 @@ tailoring:
     position: { before: corp:review-design }
   - override: corp:review-design
     set:
-      after: [write-threat-model]
+      after: [corp:write-design, write-threat-model]
   - replace: corp:unit-testing
     with: tdd-cycle

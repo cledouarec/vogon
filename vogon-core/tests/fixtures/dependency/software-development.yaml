@@ -1,0 +1,7 @@
+kind: process
+id: software-development
+name: Software Development Process
+status: approved
+owner: quality-manager
+description: The reference process of the company.
+contains: [design-phase, verification-phase]

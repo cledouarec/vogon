@@ -1,0 +1,7 @@
+kind: process
+id: base
+name: Base
+status: draft
+owner: owner
+description: The base process.
+contains: [execute]

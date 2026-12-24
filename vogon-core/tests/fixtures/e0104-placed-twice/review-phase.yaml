@@ -1,0 +1,8 @@
+kind: activity
+id: review-phase
+name: Review
+status: draft
+level: phase
+description: Also contains the checklist.
+contains: [checklist]
+after: []

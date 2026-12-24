@@ -1,27 +1,55 @@
-//! Responsibilities of tasks: E0301, E0302, E0303.
+//! Responsibilities of tasks: E0301, E0302, E0303. Responsibilities set by
+//! an `override` operation follow the same rules, with the responsibility
+//! model of the workspace that writes them.
 
 use crate::diagnostic::{Code, Diagnostic};
-use crate::model::{Element, Reference, ResponsibilityModel, Target, Task, Workspace};
+use crate::model::{
+    Element, Process, Reference, Responsibilities, ResponsibilityModel, Structure,
+    TailoringOperation, Target, Workspace,
+};
+use crate::source::Span;
 
 pub(super) fn check(workspace: &Workspace, diagnostics: &mut Vec<Diagnostic>) {
     let model = workspace.manifest.responsibility_model;
     for element in workspace.elements.values() {
-        if let Element::Task(task) = element {
-            check_task(task, model, diagnostics);
+        match element {
+            Element::Task(task) => check_task(
+                &task.common.id.to_string(),
+                task.common.span,
+                &task.responsibilities,
+                model,
+                diagnostics,
+            ),
+            Element::Process(Process {
+                structure: Structure::Extends { tailoring, .. },
+                ..
+            }) => {
+                for operation in tailoring {
+                    if let TailoringOperation::Override { target, set } = operation
+                        && let Some(r) = &set.responsibilities
+                    {
+                        let id = target.target.to_string();
+                        check_task(&id, target.span, r, model, diagnostics);
+                    }
+                }
+            }
+            _ => {}
         }
     }
 }
 
-fn check_task(task: &Task, model: ResponsibilityModel, diagnostics: &mut Vec<Diagnostic>) {
-    let id = &task.common.id;
-    let r = &task.responsibilities;
+/// Checks the responsibilities `r` of the task `id`; `span` locates the task.
+fn check_task(
+    id: &str,
+    span: Span,
+    r: &Responsibilities,
+    model: ResponsibilityModel,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     if r.responsible.is_empty() {
         diagnostics.push(
             Diagnostic::new(Code::E0301, format!("task `{id}` has no responsible role"))
-                .with_label(
-                    task.common.span,
-                    "no role in `responsibilities.responsible`",
-                )
+                .with_label(span, "no role in `responsibilities.responsible`")
                 .with_help("list at least one role doing the work in `responsible`"),
         );
     }

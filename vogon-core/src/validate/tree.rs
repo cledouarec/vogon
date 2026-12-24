@@ -99,7 +99,7 @@ fn children(element: &Element) -> &[Reference] {
 }
 
 /// Local tasks and activities that tailoring operations place into a base
-/// process: `add`, `replace ... with`, and `contains` set by `override`.
+/// process: `add` and `replace ... with`.
 fn tailoring_roots(elements: &BTreeMap<Id, Element>) -> Vec<&Id> {
     let mut roots = Vec::new();
     for element in elements.values() {
@@ -114,8 +114,7 @@ fn tailoring_roots(elements: &BTreeMap<Id, Element>) -> Vec<&Id> {
             let placed: &[Reference] = match operation {
                 TailoringOperation::Add { element, .. } => std::slice::from_ref(element),
                 TailoringOperation::Replace { with, .. } => std::slice::from_ref(with),
-                TailoringOperation::Override { set, .. } => set.contains.as_deref().unwrap_or(&[]),
-                TailoringOperation::Remove { .. } => &[],
+                TailoringOperation::Override { .. } | TailoringOperation::Remove { .. } => &[],
             };
             roots.extend(local_nodes(elements, placed));
         }

@@ -1,0 +1,13 @@
+kind: process
+id: tailored
+name: Tailored
+status: draft
+owner: architect
+description: Places elements of a dependency into the tree.
+extends: corp:base
+tailoring:
+  - add: corp:write-design
+    to: corp:design-phase
+    position: last
+  - replace: corp:review-design
+    with: corp:audit

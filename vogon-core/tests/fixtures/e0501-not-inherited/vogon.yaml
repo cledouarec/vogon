@@ -1,0 +1,10 @@
+vogon: 1
+name: project
+responsibility_model: rasic
+sources: ["*.yaml"]
+dependencies:
+  corp:
+    path: ../dependency
+lints:
+  W0101: allow
+  W0102: allow

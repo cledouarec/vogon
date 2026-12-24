@@ -1,0 +1,8 @@
+kind: activity
+id: phase
+name: Phase
+status: draft
+level: phase
+description: Contains an element of a dependency.
+contains: [corp:write-design]
+after: []
