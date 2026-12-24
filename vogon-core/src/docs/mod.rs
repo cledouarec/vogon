@@ -12,6 +12,7 @@
 
 mod flow;
 mod markdown;
+mod matrix;
 mod pages;
 
 use std::collections::BTreeMap;

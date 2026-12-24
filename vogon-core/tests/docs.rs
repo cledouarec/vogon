@@ -257,6 +257,15 @@ fn process_page_shows_its_tree() {
     ```
 
     Solid arrows are forward links (`after`), dotted arrows feedback links and thick arrows rework links, labelled with their condition.
+
+    ## Responsibilities
+
+    | Task | [Software Architect](../roles/architect.md) | [Developer](../roles/developer.md) | [Responsable qualité](../roles/quality-manager.md) |
+    | --- | --- | --- | --- |
+    | [Write the design](../tasks/write-design.md) | R |  | A |
+    | [Revue de conception](../tasks/review-design.md) | R | S | A |
+
+    R: Responsible, A: Accountable, S: Support, C: Consulted, I: Informed.
     "#);
 }
 
@@ -306,6 +315,17 @@ fn tailored_process_page_details_inherited_elements() {
     ```
 
     Solid arrows are forward links (`after`), dotted arrows feedback links and thick arrows rework links, labelled with their condition.
+
+    ## Responsibilities
+
+    | Task | [Software Architect](../roles/architect.md) | [Developer](../roles/developer.md) | [Responsable qualité](../roles/quality-manager.md) | Software Architect (`corp:architect`) | Quality Manager (`corp:quality-manager`) |
+    | --- | --- | --- | --- | --- | --- |
+    | [Write the design](../processes/project-x-development.md#corp:write-design) |  |  |  | R | A |
+    | [Write the threat model](../tasks/write-threat-model.md) | R |  | A |  |  |
+    | [Review the design](../processes/project-x-development.md#corp:review-design) |  |  |  | R | A |
+    | [Test-driven development cycle](../tasks/tdd-cycle.md) | A | R |  |  |  |
+
+    R: Responsible, A: Accountable, S: Support, C: Consulted, I: Informed.
 
     ## Details
 
@@ -656,4 +676,29 @@ fn flow_diagram_draws_feedback_links_dotted() {
       n2 -.->|"The design is unclear."| n1
     ```
     "#);
+}
+
+#[test]
+fn responsibility_matrix_follows_the_model() {
+    let manifest = "vogon: 1\nname: w\nresponsibility_model: raci\nsources: [\"*.yaml\"]\n";
+    let workspace = temporary(&[
+        ("vogon.yaml", manifest),
+        ("owner.yaml", ROLE),
+        ("other.yaml", OTHER),
+        ("work.yaml", TASK),
+        ("base.yaml", BASE),
+    ]);
+    let docs = generate(&workspace);
+    let process = page(&docs, "processes/base.md");
+    let start = process.find("## Responsibilities").expect("a matrix");
+    let rendered = &process[start..];
+    insta::assert_snapshot!(rendered, @"
+    ## Responsibilities
+
+    | Task | [Other](../roles/other.md) | [Owner](../roles/owner.md) |
+    | --- | --- | --- |
+    | [Work](../tasks/work.md) | A | R |
+
+    R: Responsible, A: Accountable, C: Consulted, I: Informed.
+    ");
 }

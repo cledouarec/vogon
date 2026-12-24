@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use super::directory;
 use super::flow;
 use super::markdown::{Page, block, escape, one_line, shift_headings};
+use super::matrix;
 use crate::model::{
     Activity, ActivityLevel, BackwardLink, Common, Description, Element, Guidance, GuidanceType,
     Id, Kind, Process, Reference, ResponsibilityModel, Role, Status, Structure, Target, Task,
@@ -368,6 +369,16 @@ impl<'w> Site<'w> {
             page.heading(2, "Flow");
             page.block(&diagram);
             page.block(flow::LEGEND);
+        }
+        let table = matrix::matrix(
+            resolved,
+            |role| self.link(role),
+            |task, node| self.node_link(id, task, node),
+        );
+        if let Some(table) = table {
+            page.heading(2, "Responsibilities");
+            page.block(&table);
+            page.block(matrix::legend(self.model()));
         }
         let detailed: Vec<_> = walked
             .iter()
