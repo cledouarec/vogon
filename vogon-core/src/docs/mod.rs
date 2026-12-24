@@ -10,6 +10,7 @@
 //! The output is deterministic: elements are sorted by id, children keep the
 //! order of `contains`, and nothing depends on the time or the platform.
 
+mod flow;
 mod markdown;
 mod pages;
 

@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::directory;
+use super::flow;
 use super::markdown::{Page, block, escape, one_line, shift_headings};
 use crate::model::{
     Activity, ActivityLevel, BackwardLink, Common, Description, Element, Guidance, GuidanceType,
@@ -362,6 +363,11 @@ impl<'w> Site<'w> {
                 })
                 .collect();
             page.block(&items.join("\n"));
+        }
+        if let Some(diagram) = flow::diagram(resolved) {
+            page.heading(2, "Flow");
+            page.block(&diagram);
+            page.block(flow::LEGEND);
         }
         let detailed: Vec<_> = walked
             .iter()

@@ -226,7 +226,7 @@ fn activity_page_lists_its_children() {
 fn process_page_shows_its_tree() {
     let docs = generate(&workspace("valid"));
     let rendered = page(&docs, "processes/software-development.md");
-    insta::assert_snapshot!(rendered, @"
+    insta::assert_snapshot!(rendered, @r#"
     # Software Development Process
 
     - **Kind**: process
@@ -243,7 +243,21 @@ fn process_page_shows_its_tree() {
     - [Design](../activities/design-phase.md)
       - [Write the design](../tasks/write-design.md)
       - [Revue de conception](../tasks/review-design.md)
-    ");
+
+    ## Flow
+
+    ```mermaid
+    flowchart LR
+      subgraph n0["Design"]
+        n1["Write the design"]
+        n2["Revue de conception"]
+      end
+      n1 --> n2
+      n2 ==>|"The review rejects the design."| n1
+    ```
+
+    Solid arrows are forward links (`after`), dotted arrows feedback links and thick arrows rework links, labelled with their condition.
+    "#);
 }
 
 #[test]
@@ -271,6 +285,27 @@ fn tailored_process_page_details_inherited_elements() {
       - [Review the design](#corp:review-design) (`corp:review-design`)
     - [Verification](#corp:verification-phase) (`corp:verification-phase`)
       - [Test-driven development cycle](../tasks/tdd-cycle.md)
+
+    ## Flow
+
+    ```mermaid
+    flowchart LR
+      subgraph n0["Design"]
+        n1["Write the design"]
+        n2["Write the threat model"]
+        n3["Review the design"]
+      end
+      subgraph n4["Verification"]
+        n5["Test-driven development cycle"]
+      end
+      n1 --> n2
+      n1 --> n3
+      n2 --> n3
+      n0 --> n4
+      n3 ==>|"The review rejects the design."| n1
+    ```
+
+    Solid arrows are forward links (`after`), dotted arrows feedback links and thick arrows rework links, labelled with their condition.
 
     ## Details
 
@@ -591,4 +626,34 @@ fn generation_is_deterministic() {
     let first = generate(&workspace("valid"));
     let second = generate(&workspace("valid"));
     assert_eq!(first, second);
+}
+
+/// The Mermaid code block of a page.
+fn mermaid(content: &str) -> &str {
+    let start = content.find("```mermaid").expect("a diagram");
+    let end = content[start..].find("\n```\n").expect("closed") + start;
+    &content[start..end + 4]
+}
+
+#[test]
+fn flow_diagram_draws_feedback_links_dotted() {
+    let docs = generate(&workspace("resolved-overrides"));
+    let rendered = mermaid(page(&docs, "processes/tailored.md"));
+    insta::assert_snapshot!(rendered, @r#"
+    ```mermaid
+    flowchart LR
+      subgraph n0["Conception"]
+        n1["Write the design"]
+        n2["Review the design"]
+        n3["Audit the security"]
+      end
+      subgraph n4["Verification"]
+        n5["Unit testing"]
+      end
+      n1 --> n2
+      n2 --> n3
+      n0 --> n4
+      n2 -.->|"The design is unclear."| n1
+    ```
+    "#);
 }
