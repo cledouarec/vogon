@@ -1066,8 +1066,208 @@ fn w0202_never_consumed() {
 }
 
 #[test]
+fn e0501_not_inherited() {
+    let rendered = errors(
+        "e0501-not-inherited",
+        &[Code::E0501, Code::E0501, Code::E0501],
+    );
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0501
+
+      × `local-task` is not in the base process `corp:software-development`
+        ╭─[tailored.yaml:9:15]
+      8 │ tailoring:
+      9 │   - override: local-task
+        ·               ─────┬────
+        ·                    ╰── not inherited
+     10 │     set:
+        ╰────
+      help: tailoring operations change the elements of the base process; place a
+            new element with `add`
+    vogon::E0501
+
+      × `corp:unit-testing` is removed with `corp:verification-phase` by an
+      │ earlier operation
+        ╭─[tailored.yaml:13:15]
+     12 │   - remove: corp:verification-phase
+     13 │   - override: corp:unit-testing
+        ·               ────────┬────────
+        ·                       ╰── no longer in the process
+     14 │     set:
+        ╰────
+      help: remove this operation, or the earlier one
+    vogon::E0501
+
+      × `corp:unit-testing` is not a child of `corp:design-phase`
+        ╭─[tailored.yaml:18:25]
+     17 │     to: corp:design-phase
+     18 │     position: { before: corp:unit-testing }
+        ·                         ────────┬────────
+        ·                                 ╰── not in `corp:design-phase`
+        ╰────
+      help: a position is relative to a child of the activity receiving the
+            element
+    ");
+}
+#[test]
+fn e0502_still_linked() {
+    let rendered = errors("e0502-still-linked", &[Code::E0502, Code::E0502]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0502
+
+      × `corp:design-phase` is replaced but still linked
+        ╭─[local-phases.yaml:9:14]
+      8 │ tailoring:
+      9 │   - replace: corp:design-phase
+        ·              ────────┬────────
+        ·                      ╰── 1 link to rewire
+     10 │     with: local-design
+        ╰────
+      help: rewire with `override`: `corp:verification-phase` (`after:
+            corp:design-phase` at ../dependency/verification-phase.yaml:8:9);
+            Vogon never rewires a flow on its own
+    vogon::E0502
+
+      × `corp:write-design` is removed but still linked
+       ╭─[without-design.yaml:9:13]
+     8 │ tailoring:
+     9 │   - remove: corp:write-design
+       ·             ────────┬────────
+       ·                     ╰── 2 links to rewire
+       ╰────
+      help: rewire with `override`: `corp:review-design` (`after: corp:write-
+            design` at ../dependency/review-design.yaml:10:9), `corp:review-
+            design` (`rework: corp:write-design` at ../dependency/review-
+            design.yaml:13:9); Vogon never rewires a flow on its own
+    ");
+}
+#[test]
+fn e0503_extends_cycle() {
+    let rendered = errors("e0503-extends-cycle", &[Code::E0503, Code::E0503]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0503
+
+      × cycle in `extends`: `b` extends `a`, which extends `b`
+       ╭─[b.yaml:7:10]
+     6 │ description: Part of a cycle.
+     7 │ extends: a
+       ·          ┬
+       ·          ╰── closes the cycle
+     8 │ tailoring: []
+       ╰────
+      help: a process cannot extend itself, even through other processes; extend
+            another process, or write its tree with `contains`
+    vogon::E0503
+
+      × cycle in `extends`: `c` extends itself
+       ╭─[c.yaml:7:10]
+     6 │ description: Part of a cycle.
+     7 │ extends: c
+       ·          ┬
+       ·          ╰── closes the cycle
+     8 │ tailoring: []
+       ╰────
+      help: a process cannot extend itself, even through other processes; extend
+            another process, or write its tree with `contains`
+    ");
+}
+#[test]
+fn e0504_several_operations() {
+    let rendered = errors("e0504-several-operations", &[Code::E0504, Code::E0504]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0504
+
+      × `corp:review-design` is the target of several operations
+        ╭─[tailored.yaml:12:13]
+     11 │       after: [corp:write-design]
+     12 │   - remove: corp:review-design
+        ·             ─────────┬────────
+        ·                      ╰── targeted again
+     13 │   - add: new-task
+        ╰────
+      help: an element is targeted by one operation; merge this operation with the
+            first one, at tailored.yaml:9:15
+    vogon::E0504
+
+      × `new-task` is the target of several operations
+        ╭─[tailored.yaml:16:10]
+     15 │     position: last
+     16 │   - add: new-task
+        ·          ────┬───
+        ·              ╰── targeted again
+     17 │     to: corp:verification-phase
+        ╰────
+      help: an element is targeted by one operation; merge this operation with the
+            first one, at tailored.yaml:13:10
+    ");
+}
+#[test]
+fn e0104_placed_twice_by_tailoring() {
+    let rendered = errors("e0104-placed-twice", &[Code::E0104]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0104
+
+      × `checklist` would be twice in the tree of the process
+        ╭─[tailored.yaml:13:11]
+     12 │   - replace: corp:verification-phase
+     13 │     with: review-phase
+        ·           ──────┬─────
+        ·                 ╰── places `checklist` again
+        ╰────
+      help: a task or an activity belongs to exactly one parent; remove one of the
+            places
+    ");
+}
+#[test]
+fn override_fields_follow_the_rules_of_the_target() {
+    let rendered = errors("override-fields", &[Code::E0103, Code::E0103, Code::E0301]);
+    insta::assert_snapshot!(rendered, @"
+    vogon::E0103
+
+      × `inputs` cannot be set on activity `corp:design-phase`
+        ╭─[tailored.yaml:9:15]
+      8 │ tailoring:
+      9 │   - override: corp:design-phase
+        ·               ────────┬────────
+        ·                       ╰── an activity
+     10 │     set:
+        ╰────
+      help: `inputs` only applies to tasks
+    vogon::E0103
+
+      × `level` cannot be set on task `corp:write-design`
+        ╭─[tailored.yaml:12:15]
+     11 │       inputs: [corp:design-document]
+     12 │   - override: corp:write-design
+        ·               ────────┬────────
+        ·                       ╰── a task
+     13 │     set:
+        ╰────
+      help: `level` only applies to activities
+    vogon::E0301
+
+      × task `corp:review-design` has no responsible role
+        ╭─[tailored.yaml:15:15]
+     14 │       level: activity
+     15 │   - override: corp:review-design
+        ·               ─────────┬────────
+        ·                        ╰── no role in `responsibilities.responsible`
+     16 │     set:
+        ╰────
+      help: list at least one role doing the work in `responsible`
+    ");
+}
+
+#[test]
 fn activity_order_makes_their_tasks_upstream() {
     let loaded = load("upstream-across-activities");
+    assert_eq!(render(&loaded), "");
+    assert!(loaded.workspace.is_some());
+}
+
+#[test]
+fn tailored_process_can_be_extended() {
+    let loaded = load("tailoring-chain");
     assert_eq!(render(&loaded), "");
     assert!(loaded.workspace.is_some());
 }

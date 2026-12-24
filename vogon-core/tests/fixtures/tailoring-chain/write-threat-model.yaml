@@ -1,0 +1,16 @@
+kind: task
+id: write-threat-model
+name: Write the threat model
+status: draft
+description: List the threats and their mitigations.
+inputs: [corp:design-document]
+outputs: []
+entry_criteria: []
+exit_criteria: []
+after: [corp:write-design]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [corp:architect]
+  accountable: corp:quality-manager
+guidance: []

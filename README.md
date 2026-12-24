@@ -416,6 +416,24 @@ Removing or replacing an element that other elements link to (`after`,
 explicitly with `override`. The diagnostic lists the links to rewire. Vogon
 never rewires a flow on its own.
 
+Rules:
+
+- The base process is resolved first, with its own tailoring when it extends
+  another process. The operations then apply in order, each one to the result
+  of the previous ones.
+- `remove`, `replace` and `override` target an element of the base process
+  that is still in the tree; `add` inserts into an activity of the base
+  process, and its `before` or `following` position designates a child of
+  that activity.
+- An element is the target of one operation at most: the element of
+  `remove`, `replace` and `override`, and the elements placed by `add` and
+  `with`. Changes to one element are written in a single operation.
+- An element appears at most once in the tree of a process, like everywhere
+  else.
+- The fields set by `override` follow the same rules as the fields of an
+  element. Responsibilities set by `override` follow the responsibility model
+  of the workspace that writes them.
+
 ### Overriding Fields
 
 `override` keeps an inherited element in place and changes some of its fields

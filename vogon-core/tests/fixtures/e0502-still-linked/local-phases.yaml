@@ -1,0 +1,10 @@
+kind: process
+id: local-phases
+name: local-phases
+status: draft
+owner: corp:quality-manager
+description: Tailors the corporate process.
+extends: corp:software-development
+tailoring:
+  - replace: corp:design-phase
+    with: local-design

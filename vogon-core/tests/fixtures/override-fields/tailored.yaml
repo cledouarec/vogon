@@ -1,0 +1,19 @@
+kind: process
+id: tailored
+name: tailored
+status: draft
+owner: corp:quality-manager
+description: Tailors the corporate process.
+extends: corp:software-development
+tailoring:
+  - override: corp:design-phase
+    set:
+      inputs: [corp:design-document]
+  - override: corp:write-design
+    set:
+      level: activity
+  - override: corp:review-design
+    set:
+      responsibilities:
+        responsible: []
+        accountable: corp:architect

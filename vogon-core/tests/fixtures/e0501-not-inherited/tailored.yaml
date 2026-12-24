@@ -1,0 +1,18 @@
+kind: process
+id: tailored
+name: tailored
+status: draft
+owner: corp:quality-manager
+description: Tailors the corporate process.
+extends: corp:software-development
+tailoring:
+  - override: local-task
+    set:
+      name: Not inherited
+  - remove: corp:verification-phase
+  - override: corp:unit-testing
+    set:
+      name: Removed with its phase
+  - add: new-task
+    to: corp:design-phase
+    position: { before: corp:unit-testing }

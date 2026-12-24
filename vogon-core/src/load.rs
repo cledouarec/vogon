@@ -211,7 +211,7 @@ impl Loader {
         };
         if self.error_count() == errors {
             // The semantic rules assume that every reference resolves.
-            validate::validate(&workspace, &mut self.diagnostics);
+            validate::validate(&workspace, &self.sources, &mut self.diagnostics);
         }
         Ok(Some(workspace))
     }

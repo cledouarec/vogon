@@ -1,0 +1,13 @@
+kind: process
+id: tailored
+name: tailored
+status: draft
+owner: corp:quality-manager
+description: Tailors the corporate process.
+extends: corp:software-development
+tailoring:
+  - add: checklist
+    to: corp:design-phase
+    position: last
+  - replace: corp:verification-phase
+    with: review-phase
