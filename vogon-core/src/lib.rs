@@ -11,6 +11,7 @@
 //! reported as a [`Diagnostic`] with a stable [`Code`].
 
 pub mod diagnostic;
+pub mod docs;
 mod init;
 mod load;
 pub mod model;
@@ -23,6 +24,7 @@ mod validate;
 use std::path::Path;
 
 pub use diagnostic::{Code, Diagnostic, Level};
+pub use docs::{Documentation, generate};
 pub use init::{InitError, init};
 pub use load::{FORMAT_VERSION, LoadError, Loaded, MANIFEST, load};
 pub use schema::element_schema;
