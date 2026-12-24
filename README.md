@@ -523,7 +523,8 @@ turns every remaining warning into an error, for CI.
 ### Diagnostic Codes
 
 Initial list, to be refined during implementation. Every code is covered by at
-least one test that triggers it.
+least one test that triggers it, and documented with an example and its fix
+in [`docs/diagnostics`](docs/diagnostics/README.md).
 
 | Code | Description |
 |------|-------------|
