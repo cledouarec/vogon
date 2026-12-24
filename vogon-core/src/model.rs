@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::diagnostic::Lints;
+use crate::resolved;
 use crate::source::Span;
 
 /// Identifier of an element or alias of a dependency: lowercase ASCII
@@ -485,6 +486,8 @@ pub struct Workspace {
     /// Workspaces of the dependencies, by alias. A workspace reached through
     /// several paths is loaded once and shared.
     pub dependencies: BTreeMap<Id, Arc<Workspace>>,
+    /// The tree of every process of the workspace, tailoring applied, by id.
+    pub processes: BTreeMap<Id, resolved::Process>,
 }
 
 impl Workspace {
