@@ -1,0 +1,7 @@
+kind: work_product
+id: threat-model
+name: Threat Model
+status: draft
+owner: security-champion
+description: The threats to the product and how the design mitigates them.
+guidance: []

@@ -1,0 +1,21 @@
+kind: task
+id: write-requirements
+name: Write the requirements
+status: approved
+description: Write one testable requirement per need of the product.
+inputs: []
+outputs: [requirements]
+entry_criteria:
+  - The scope of the product is agreed.
+exit_criteria:
+  - Every need of the product is covered by a requirement.
+after: []
+feedback: []
+rework: []
+responsibilities:
+  responsible: [product-owner]
+  accountable: quality-manager
+  support: []
+  consulted: [architect]
+  informed: [developer, tester]
+guidance: []

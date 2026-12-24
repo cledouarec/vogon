@@ -1,0 +1,7 @@
+kind: work_product
+id: test-report
+name: Test Report
+status: approved
+owner: tester
+description: Result of every test, with the requirements it covers.
+guidance: []

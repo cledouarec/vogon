@@ -1,0 +1,23 @@
+kind: task
+id: review-requirements
+name: Review the requirements
+status: approved
+description: Check that every requirement is clear, testable and feasible.
+inputs: [requirements]
+outputs: []
+entry_criteria:
+  - The requirements are complete.
+exit_criteria:
+  - The requirements are approved.
+after: [write-requirements]
+feedback: []
+rework:
+  - to: write-requirements
+    condition: A requirement is ambiguous or cannot be tested.
+responsibilities:
+  responsible: [architect]
+  accountable: product-owner
+  support: [tester]
+  consulted: []
+  informed: [quality-manager]
+guidance: []

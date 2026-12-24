@@ -1,0 +1,9 @@
+kind: guidance
+id: review-checklist
+name: Design Review Checklist
+status: approved
+guidance_type: checklist
+description: |
+  - Every requirement is covered by the design.
+  - Every component has a single responsibility.
+  - Every interface is specified.

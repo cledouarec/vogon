@@ -1,0 +1,23 @@
+kind: task
+id: implement
+name: Implement the design
+status: approved
+description: Write the code of each component and its unit tests.
+inputs: [design-document]
+outputs: [source-code]
+entry_criteria:
+  - The design is approved.
+exit_criteria:
+  - Every unit test passes.
+after: []
+feedback:
+  - to: write-design
+    condition: The design cannot be implemented as written.
+rework: []
+responsibilities:
+  responsible: [developer]
+  accountable: architect
+  support: []
+  consulted: []
+  informed: [tester]
+guidance: []

@@ -1,0 +1,23 @@
+kind: task
+id: security-audit
+name: Audit the security
+status: approved
+description: Look for vulnerabilities in the code and its dependencies.
+inputs: [source-code]
+outputs: []
+entry_criteria:
+  - The code builds.
+exit_criteria:
+  - No vulnerability remains open.
+after: []
+feedback: []
+rework:
+  - to: implement
+    condition: A vulnerability is found.
+responsibilities:
+  responsible: [architect]
+  accountable: quality-manager
+  support: []
+  consulted: [developer]
+  informed: []
+guidance: []

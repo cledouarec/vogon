@@ -1,0 +1,9 @@
+# Reference processes of the company, reused and tailored by every project.
+vogon: 1
+name: corporate-processes
+responsibility_model: rasic
+sources:
+  - "roles/**/*.yaml"
+  - "work-products/**/*.yaml"
+  - "guidance/**/*.yaml"
+  - "processes/**/*.yaml"
