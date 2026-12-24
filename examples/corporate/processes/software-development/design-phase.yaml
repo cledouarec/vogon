@@ -1,0 +1,8 @@
+kind: activity
+id: design-phase
+name: Design
+status: approved
+level: phase
+description: From approved requirements to an approved design.
+contains: [write-design, review-design]
+after: [requirements-phase]

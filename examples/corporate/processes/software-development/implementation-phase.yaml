@@ -1,0 +1,8 @@
+kind: activity
+id: implementation-phase
+name: Implementation
+status: approved
+level: phase
+description: From an approved design to working code.
+contains: [implement]
+after: [design-phase]

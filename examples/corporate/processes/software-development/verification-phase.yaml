@@ -1,0 +1,8 @@
+kind: activity
+id: verification-phase
+name: Verification
+status: approved
+level: phase
+description: From working code to a product ready for release.
+contains: [test, security-audit, approve-release]
+after: [implementation-phase]

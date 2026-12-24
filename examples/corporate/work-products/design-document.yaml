@@ -1,0 +1,7 @@
+kind: work_product
+id: design-document
+name: Design Document
+status: approved
+owner: architect
+description: Describes the architecture and the detailed design.
+guidance: [design-template]

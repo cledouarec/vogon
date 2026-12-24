@@ -1,0 +1,23 @@
+kind: task
+id: tdd-cycle
+name: Test-driven development cycle
+status: draft
+description: Red, green, refactor, one behaviour at a time.
+inputs: [corp:design-document]
+outputs: [corp:source-code]
+entry_criteria:
+  - The design is approved.
+exit_criteria:
+  - Every behaviour of the design is covered by a passing test.
+after: []
+feedback:
+  - to: corp:write-design
+    condition: The design cannot be implemented as written.
+rework: []
+responsibilities:
+  responsible: [corp:developer]
+  accountable: corp:architect
+  support: [security-champion]
+  consulted: []
+  informed: [corp:tester]
+guidance: []

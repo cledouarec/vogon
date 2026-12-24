@@ -1,0 +1,5 @@
+kind: role
+id: architect
+name: Software Architect
+status: approved
+description: Owns the technical design of the product.

@@ -1,0 +1,29 @@
+kind: process
+id: project-x-development
+name: Project X Development Process
+status: draft
+owner: corp:quality-manager
+description: |
+  The corporate process, with a threat model in the design phase and
+  test-driven development instead of a separate implementation step. The
+  security audit is replaced by the threat model.
+extends: corp:software-development
+tailoring:
+  - remove: corp:security-audit
+  - add: write-threat-model
+    to: corp:design-phase
+    position: { following: corp:write-design }
+  - override: corp:review-design
+    set:
+      inputs: [corp:design-document, threat-model]
+      after: [corp:write-design, write-threat-model]
+  - replace: corp:implement
+    with: tdd-cycle
+  - override: corp:test
+    set:
+      rework:
+        - to: tdd-cycle
+          condition: A test fails.
+  - override: corp:approve-release
+    set:
+      after: [corp:test]

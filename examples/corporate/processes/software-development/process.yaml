@@ -1,0 +1,7 @@
+kind: process
+id: software-development
+name: Software Development Process
+status: approved
+owner: quality-manager
+description: { file: ./software-development.md }
+contains: [requirements-phase, design-phase, implementation-phase, verification-phase]
