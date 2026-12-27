@@ -12,16 +12,16 @@ use serde_saphyr::{Error as YamlError, Location, MessageFormatter, Spanned, User
 
 use crate::diagnostic::{Code, Diagnostic, Level, LintLevel, Lints};
 use crate::model::{
-    Activity, ActivityLevel, BackwardLink, Common, Dependency, Description, Element, Guidance,
-    GuidanceType, Id, Kind, Manifest, OverrideFields, Position, Process, Reference,
+    Activity, ActivityLevel, BackwardLink, Common, Dependency, Description, Element, Format,
+    Guidance, GuidanceType, Id, Kind, Manifest, OverrideFields, Position, Process, Reference,
     Responsibilities, ResponsibilityModel, Role, Status, Structure, TailoringOperation, Target,
     Task, WorkProduct, Workspace,
 };
 use crate::raw::{
-    KindOnly, RawActivity, RawActivityLevel, RawBackwardLink, RawDescription, RawGuidance,
-    RawGuidanceType, RawLintLevel, RawManifest, RawOverrideFields, RawPosition, RawProcess,
-    RawResponsibilities, RawResponsibilityModel, RawRole, RawStatus, RawTailoringOperation,
-    RawTask, RawWorkProduct, Ref, VersionOnly,
+    KindOnly, RawActivity, RawActivityLevel, RawBackwardLink, RawDescription, RawFormat,
+    RawGuidance, RawGuidanceType, RawLintLevel, RawManifest, RawOverrideFields, RawPosition,
+    RawProcess, RawResponsibilities, RawResponsibilityModel, RawRole, RawStatus,
+    RawTailoringOperation, RawTask, RawWorkProduct, Ref, VersionOnly,
 };
 use crate::source::{SourceFile, SourceId, Sources, Span};
 use crate::validate;
@@ -200,7 +200,7 @@ impl Loader {
             diagnostics: &mut self.diagnostics,
         }
         .resolve(elements);
-        let workspace = Workspace {
+        let mut workspace = Workspace {
             root: root.to_owned(),
             manifest,
             elements,
@@ -208,10 +208,12 @@ impl Loader {
                 .into_iter()
                 .filter_map(|(alias, workspace)| Some((alias, workspace?)))
                 .collect(),
+            processes: BTreeMap::new(),
         };
         if self.error_count() == errors {
             // The semantic rules assume that every reference resolves.
-            validate::validate(&workspace, &self.sources, &mut self.diagnostics);
+            workspace.processes =
+                validate::validate(&workspace, &self.sources, &mut self.diagnostics);
         }
         Ok(Some(workspace))
     }
@@ -644,6 +646,9 @@ impl Converter<'_> {
             sources: raw.sources.into_iter().map(|p| p.value).collect(),
             dependencies,
             lints,
+            format: raw.build.format.map(|format| match format {
+                RawFormat::Markdown => Format::Markdown,
+            }),
         })
     }
 

@@ -4,9 +4,10 @@ use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use miette::{GraphicalReportHandler, GraphicalTheme};
-use vogon_core::{CheckOptions, MANIFEST, diagnostic};
+use vogon_core::model::Format;
+use vogon_core::{CheckOptions, Loaded, MANIFEST, diagnostic};
 
 use crate::logging::{self, Verbosity};
 
@@ -43,6 +44,20 @@ enum Command {
     },
     /// Print the JSON Schema of element files, for editors.
     Schema,
+    /// Check a workspace, then generate its documentation.
+    Build {
+        /// Manifest of the workspace.
+        #[arg(short, long, value_name = "FILE", default_value = MANIFEST)]
+        config: PathBuf,
+        /// Directory of the documentation, created if needed. Generated
+        /// pages replace existing files; other files are left untouched.
+        #[arg(short, long, value_name = "DIR", default_value = "docs")]
+        output: PathBuf,
+        /// Output format. Overrides `build.format` of the manifest;
+        /// defaults to markdown.
+        #[arg(short, long, value_enum)]
+        format: Option<FormatArg>,
+    },
 }
 
 /// The workspace has errors.
@@ -64,6 +79,11 @@ pub fn run() -> ExitCode {
             deny_warnings,
         } => check(&config, deny_warnings),
         Command::Schema => schema(),
+        Command::Build {
+            config,
+            output,
+            format,
+        } => build(&config, &output, format.map(Format::from)),
     }
 }
 
@@ -80,18 +100,25 @@ fn init(dir: &Path) -> ExitCode {
     }
 }
 
-fn check(config: &Path, deny_warnings: bool) -> ExitCode {
-    let loaded = match vogon_core::check(config, CheckOptions { deny_warnings }) {
-        Ok(loaded) => loaded,
-        Err(e) => {
-            eprintln!("error: {e}");
-            return ExitCode::from(EXIT_FAILURE);
-        }
-    };
+/// Checks the workspace and renders its diagnostics on standard error.
+/// Returns the exit code when the workspace cannot be read.
+fn load(config: &Path, options: CheckOptions) -> Result<Loaded, ExitCode> {
+    let loaded = vogon_core::check(config, options).map_err(|e| {
+        eprintln!("error: {e}");
+        ExitCode::from(EXIT_FAILURE)
+    })?;
     eprint!(
         "{}",
         diagnostic::render(&loaded.diagnostics, &loaded.sources, &report_handler())
     );
+    Ok(loaded)
+}
+
+fn check(config: &Path, deny_warnings: bool) -> ExitCode {
+    let loaded = match load(config, CheckOptions { deny_warnings }) {
+        Ok(loaded) => loaded,
+        Err(code) => return code,
+    };
     let (errors, warnings) = diagnostic::count(&loaded.diagnostics);
     match &loaded.workspace {
         Some(workspace) => eprintln!(
@@ -111,6 +138,63 @@ fn check(config: &Path, deny_warnings: bool) -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// Output formats of `vogon build`, as written on the command line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum FormatArg {
+    /// GitHub-Flavored Markdown.
+    Markdown,
+}
+
+impl From<FormatArg> for Format {
+    fn from(format: FormatArg) -> Self {
+        match format {
+            FormatArg::Markdown => Format::Markdown,
+        }
+    }
+}
+
+/// The output format: the command line first, then the manifest, then the
+/// default.
+fn output_format(command_line: Option<Format>, manifest: Option<Format>) -> Format {
+    command_line.or(manifest).unwrap_or_default()
+}
+
+fn build(config: &Path, output: &Path, format: Option<Format>) -> ExitCode {
+    let loaded = match load(config, CheckOptions::default()) {
+        Ok(loaded) => loaded,
+        Err(code) => return code,
+    };
+    let (errors, warnings) = diagnostic::count(&loaded.diagnostics);
+    let Some(workspace) = &loaded.workspace else {
+        eprintln!(
+            "build failed: {}, {}; nothing generated",
+            plural(errors, "error"),
+            plural(warnings, "warning")
+        );
+        return ExitCode::from(EXIT_ERRORS);
+    };
+    let format = output_format(format, workspace.manifest.format);
+    let documentation = match vogon_core::generate(workspace, format) {
+        Ok(documentation) => documentation,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::from(EXIT_FAILURE);
+        }
+    };
+    if let Err((path, e)) = documentation.write(output) {
+        eprintln!("error: cannot write `{}`: {e}", path.display());
+        return ExitCode::from(EXIT_FAILURE);
+    }
+    eprintln!(
+        "built `{}`: {} in `{}`, {}",
+        workspace.manifest.name,
+        plural(documentation.pages().count(), "page"),
+        output.display(),
+        plural(warnings, "warning")
+    );
+    ExitCode::SUCCESS
 }
 
 fn schema() -> ExitCode {
@@ -153,6 +237,39 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    fn build_format(args: &[&str]) -> Option<FormatArg> {
+        match Cli::try_parse_from(args).unwrap().command {
+            Command::Build { format, .. } => format,
+            command => panic!("not build: {command:?}"),
+        }
+    }
+
+    #[test]
+    fn format_is_read_from_the_command_line_only_when_given() {
+        assert_eq!(build_format(&["vogon", "build"]), None);
+        assert_eq!(
+            build_format(&["vogon", "build", "-f", "markdown"]),
+            Some(FormatArg::Markdown)
+        );
+        assert_eq!(
+            build_format(&["vogon", "build", "--format", "markdown"]),
+            Some(FormatArg::Markdown)
+        );
+    }
+
+    #[test]
+    fn output_format_prefers_the_command_line_then_the_manifest() {
+        assert_eq!(output_format(None, None), Format::Markdown);
+        assert_eq!(
+            output_format(None, Some(Format::Markdown)),
+            Format::Markdown
+        );
+        assert_eq!(
+            output_format(Some(Format::Markdown), None),
+            Format::Markdown
+        );
     }
 
     #[test]

@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::diagnostic::Lints;
+use crate::resolved;
 use crate::source::Span;
 
 /// Identifier of an element or alias of a dependency: lowercase ASCII
@@ -444,6 +445,32 @@ pub enum ResponsibilityModel {
     Raci,
 }
 
+/// Output format of the generated documentation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum Format {
+    /// GitHub-Flavored Markdown, the default. Other formats are meant to be
+    /// derived from it.
+    #[default]
+    Markdown,
+}
+
+impl Format {
+    /// Name of the format, as written in the manifest and on the command
+    /// line.
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Markdown => "markdown",
+        }
+    }
+}
+
+impl std::fmt::Display for Format {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// A workspace this one depends on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -470,6 +497,9 @@ pub struct Manifest {
     pub dependencies: Vec<Dependency>,
     /// Lint configuration.
     pub lints: Lints,
+    /// Output format of `vogon build` (`build.format`), when the manifest
+    /// sets one.
+    pub format: Option<Format>,
 }
 
 /// A loaded workspace.
@@ -485,6 +515,8 @@ pub struct Workspace {
     /// Workspaces of the dependencies, by alias. A workspace reached through
     /// several paths is loaded once and shared.
     pub dependencies: BTreeMap<Id, Arc<Workspace>>,
+    /// The tree of every process of the workspace, tailoring applied, by id.
+    pub processes: BTreeMap<Id, resolved::Process>,
 }
 
 impl Workspace {
