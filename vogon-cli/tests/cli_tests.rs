@@ -283,6 +283,84 @@ fn two_builds_produce_byte_identical_trees() {
     assert_eq!(first, tree(&second));
 }
 
+/// A workspace with one role, whose manifest ends with `extra`.
+fn workspace_with_manifest(extra: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("vogon.yaml"),
+        format!(
+            "vogon: 1\nname: tmp\nresponsibility_model: raci\nsources: [\"*.yaml\"]\nlints:\n  W0101: allow\n{extra}"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("role.yaml"),
+        "kind: role\nid: architect\nname: Architect\nstatus: draft\ndescription: A.\n",
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn build_accepts_the_markdown_format_on_the_command_line() {
+    let dir = workspace_with_manifest("");
+    for flag in ["-f", "--format"] {
+        vogon()
+            .current_dir(dir.path())
+            .args(["build", flag, "markdown"])
+            .assert()
+            .success();
+        assert!(
+            dir.path()
+                .join("docs")
+                .join("roles")
+                .join("architect.md")
+                .is_file()
+        );
+    }
+}
+
+#[test]
+fn build_rejects_an_unknown_format_on_the_command_line() {
+    let dir = workspace_with_manifest("");
+    vogon()
+        .current_dir(dir.path())
+        .args(["build", "--format", "html"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("invalid value 'html'"))
+        .stderr(predicate::str::contains("[possible values: markdown]"));
+    assert!(!dir.path().join("docs").exists());
+}
+
+#[test]
+fn build_reads_the_format_of_the_manifest() {
+    let dir = workspace_with_manifest("build:\n  format: markdown\n");
+    vogon()
+        .current_dir(dir.path())
+        .arg("-v")
+        .arg("build")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "generating the markdown documentation",
+        ));
+    assert!(dir.path().join("docs").join("index.md").is_file());
+}
+
+#[test]
+fn build_reports_an_unknown_format_in_the_manifest() {
+    let dir = workspace_with_manifest("build:\n  format: html\n");
+    vogon()
+        .current_dir(dir.path())
+        .arg("build")
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("vogon::E0001"))
+        .stderr(predicate::str::contains("html"));
+    assert!(!dir.path().join("docs").exists());
+}
+
 #[test]
 fn build_writes_into_docs_by_default() {
     let dir = tempfile::tempdir().unwrap();

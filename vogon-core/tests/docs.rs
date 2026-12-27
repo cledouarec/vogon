@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use vogon_core::model::Workspace;
+use vogon_core::model::{Format, Workspace};
 use vogon_core::{CheckOptions, Documentation, check, generate};
 
 fn workspace(name: &str) -> Workspace {
@@ -33,7 +33,7 @@ fn link_targets(content: &str) -> Vec<&str> {
 
 #[test]
 fn one_page_per_element_and_an_index() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let paths: Vec<&str> = docs.pages().map(|(path, _)| path).collect();
     assert_eq!(
         paths,
@@ -66,7 +66,7 @@ fn every_link_leads_to_a_generated_page_or_anchor() {
         "upstream-across-activities",
     ];
     for fixture in fixtures {
-        let docs = generate(&workspace(fixture)).unwrap();
+        let docs = generate(&workspace(fixture), Format::Markdown).unwrap();
         for (path, content) in docs.pages() {
             let dir = path.rsplit_once('/').map_or("", |(dir, _)| dir);
             for target in link_targets(content) {
@@ -98,7 +98,7 @@ fn every_link_leads_to_a_generated_page_or_anchor() {
 
 #[test]
 fn index_lists_every_element_by_kind() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "index.md");
     insta::assert_snapshot!(rendered, @"
     # acme-processes
@@ -140,7 +140,7 @@ fn index_lists_every_element_by_kind() {
 
 #[test]
 fn task_page_shows_every_field() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "tasks/review-design.md");
     insta::assert_snapshot!(rendered, @"
     # Revue de conception
@@ -195,7 +195,7 @@ fn task_page_shows_every_field() {
 
 #[test]
 fn activity_page_lists_its_children() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "activities/design-phase.md");
     insta::assert_snapshot!(rendered, @"
     # Design
@@ -224,7 +224,7 @@ fn activity_page_lists_its_children() {
 
 #[test]
 fn process_page_shows_its_tree() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "processes/software-development.md");
     insta::assert_snapshot!(rendered, @r#"
     # Software Development Process
@@ -271,7 +271,7 @@ fn process_page_shows_its_tree() {
 
 #[test]
 fn tailored_process_page_details_inherited_elements() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "processes/project-x-development.md");
     insta::assert_snapshot!(rendered, @r#"
     # Project X Development Process
@@ -464,7 +464,7 @@ fn tailored_process_page_details_inherited_elements() {
 
 #[test]
 fn role_page_lists_tasks_per_letter_across_processes() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "roles/quality-manager.md");
     insta::assert_snapshot!(rendered, @"
     # Responsable qualité
@@ -498,7 +498,7 @@ fn role_page_lists_tasks_per_letter_across_processes() {
 
 #[test]
 fn work_product_page_lists_producers_and_consumers() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "work-products/design-document.md");
     insta::assert_snapshot!(rendered, @"
     # Design Document
@@ -527,7 +527,7 @@ fn work_product_page_lists_producers_and_consumers() {
 
 #[test]
 fn guidance_page_inlines_its_description_file() {
-    let docs = generate(&workspace("valid")).unwrap();
+    let docs = generate(&workspace("valid"), Format::Markdown).unwrap();
     let rendered = page(&docs, "guidance/design-template.md");
     insta::assert_snapshot!(rendered, @"
     # Design Document Template
@@ -602,7 +602,7 @@ fn raci_model_has_no_support_letter() {
         ("work.yaml", TASK),
         ("base.yaml", BASE),
     ]);
-    let docs = generate(&workspace).unwrap();
+    let docs = generate(&workspace, Format::Markdown).unwrap();
     let task = page(&docs, "tasks/work.md");
     assert!(task.contains("- **Consulted**: none"));
     assert!(!task.contains("Support"));
@@ -631,7 +631,7 @@ tailoring:
         ("base.yaml", BASE),
         ("tailored.yaml", tailored),
     ]);
-    let docs = generate(&workspace).unwrap();
+    let docs = generate(&workspace, Format::Markdown).unwrap();
     let process = page(&docs, "processes/tailored.md");
     assert!(process.contains("- [Work harder](#work)\n"));
     assert!(process.contains("### <a id=\"work\"></a>Work harder\n"));
@@ -643,8 +643,8 @@ tailoring:
 
 #[test]
 fn generation_is_deterministic() {
-    let first = generate(&workspace("valid")).unwrap();
-    let second = generate(&workspace("valid")).unwrap();
+    let first = generate(&workspace("valid"), Format::Markdown).unwrap();
+    let second = generate(&workspace("valid"), Format::Markdown).unwrap();
     assert_eq!(first, second);
 }
 
@@ -657,7 +657,7 @@ fn mermaid(content: &str) -> &str {
 
 #[test]
 fn flow_diagram_draws_feedback_links_dotted() {
-    let docs = generate(&workspace("resolved-overrides")).unwrap();
+    let docs = generate(&workspace("resolved-overrides"), Format::Markdown).unwrap();
     let rendered = mermaid(page(&docs, "processes/tailored.md"));
     insta::assert_snapshot!(rendered, @r#"
     ```mermaid
@@ -688,7 +688,7 @@ fn responsibility_matrix_follows_the_model() {
         ("work.yaml", TASK),
         ("base.yaml", BASE),
     ]);
-    let docs = generate(&workspace).unwrap();
+    let docs = generate(&workspace, Format::Markdown).unwrap();
     let process = page(&docs, "processes/base.md");
     let start = process.find("## Responsibilities").expect("a matrix");
     let rendered = &process[start..];

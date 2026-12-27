@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tera::{Context, Kwargs, State, Tera};
 
-use crate::model::{Element, Kind, Workspace};
+use crate::model::{Element, Format, Kind, Workspace};
 
 /// Templates of the Markdown pages, by name.
 const TEMPLATES: [(&str, &str); 8] = [
@@ -139,9 +139,12 @@ fn render(tera: &Tera, template: &str, page: &impl Serialize) -> Result<String, 
     Ok(tera.render(template, &context)?)
 }
 
-/// Generates the documentation of a valid workspace.
-pub fn generate(workspace: &Workspace) -> Result<Documentation, GenerateError> {
-    let tera = engine()?;
+/// Generates the documentation of a valid workspace in `format`.
+pub fn generate(workspace: &Workspace, format: Format) -> Result<Documentation, GenerateError> {
+    tracing::info!("generating the {format} documentation");
+    let tera = match format {
+        Format::Markdown => engine()?,
+    };
     let site = pages::Site::new(workspace);
     let mut pages = BTreeMap::new();
     pages.insert(

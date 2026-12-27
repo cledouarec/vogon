@@ -247,6 +247,20 @@ impl<'de, V: Deserialize<'de>> Deserialize<'de> for Entries<V> {
 // Manifest
 
 /// A dependency on another workspace.
+/// Output format of `vogon build`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RawFormat {
+    Markdown,
+}
+
+/// `build` section of the manifest.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RawBuild {
+    pub(crate) format: Option<RawFormat>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawDependency {
@@ -265,6 +279,8 @@ pub(crate) struct RawManifest {
     pub(crate) dependencies: Entries<RawDependency>,
     #[serde(default)]
     pub(crate) lints: Entries<RawLintLevel>,
+    #[serde(default)]
+    pub(crate) build: RawBuild,
 }
 
 // ---------------------------------------------------------------------------

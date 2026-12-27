@@ -68,7 +68,7 @@ fn e0001_invalid_manifest() {
     vogon::E0001
 
       × unknown field `source`, expected one of `vogon`, `name`,
-      │ `responsibility_model`, `sources`, `dependencies`, `lints`
+      │ `responsibility_model`, `sources`, `dependencies`, `lints`, `build`
        ╭─[vogon.yaml:4:1]
      3 │ responsibility_model: rasic
      4 │ source: ["**/*.yaml"]

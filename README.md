@@ -160,6 +160,8 @@ dependencies:                  # optional, see Reuse and Tailoring
 lints:                         # optional, see Diagnostics
   W0202: allow
   W0101: deny
+build:                         # optional, see Generated Documentation
+  format: markdown             # output format of `vogon build`
 ```
 
 ### Element Files
@@ -559,8 +561,13 @@ least one test that triggers it.
 ## Generated Documentation
 
 `vogon build` checks the workspace first and generates nothing when it has
-errors. It then writes GitHub-Flavored Markdown into the output directory,
-`docs` in the current directory unless `--output` says otherwise:
+errors. It then writes the documentation into the output directory, `docs`
+in the current directory unless `--output` says otherwise.
+
+The output format is taken, in this order, from `--format` on the command
+line, from `build.format` in the manifest, and is `markdown` otherwise.
+Markdown (GitHub-Flavored) is the only format today; other formats (HTML,
+PDF, DOCX) are meant to be derived from it. In Markdown, the output is:
 
 ```text
 docs/
@@ -602,7 +609,7 @@ docs/
 |---------|-------------|
 | `vogon init [<dir>]` | Create a workspace with a manifest. |
 | `vogon check [-c <file>] [--deny-warnings]` | Load, validate and report diagnostics. |
-| `vogon build [-c <file>] [-o <dir>]` | Check, then generate the Markdown documentation (`-o`, `--output`, defaults to `docs`). |
+| `vogon build [-c <file>] [-o <dir>] [-f <format>]` | Check, then generate the documentation (`-o`, `--output`, defaults to `docs`; `-f`, `--format`, see [Generated Documentation](#generated-documentation)). |
 | `vogon schema` | Print the JSON Schema of element files, for editors. |
 
 Global options: `-q`, `--quiet` logs errors only; `-v`, `--verbose` logs more
