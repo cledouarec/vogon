@@ -1,0 +1,5 @@
+kind: role
+id: developer
+name: Developer
+status: approved
+description: Writes and tests the code.

@@ -1,0 +1,11 @@
+# Processes of project X: the corporate process, tailored for the project.
+vogon: 1
+name: project-x
+responsibility_model: rasic
+sources:
+  - "roles/**/*.yaml"
+  - "work-products/**/*.yaml"
+  - "processes/**/*.yaml"
+dependencies:
+  corp:
+    path: ../corporate

@@ -1,0 +1,5 @@
+kind: role
+id: security-champion
+name: Security Champion
+status: draft
+description: Developer of the team in charge of security questions.

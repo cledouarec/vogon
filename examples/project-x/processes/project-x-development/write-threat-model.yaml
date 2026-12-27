@@ -1,0 +1,21 @@
+kind: task
+id: write-threat-model
+name: Write the threat model
+status: draft
+description: List the threats to the product and their mitigations.
+inputs: [corp:design-document]
+outputs: [threat-model]
+entry_criteria:
+  - The design document is complete.
+exit_criteria:
+  - Every threat has a mitigation or an accepted risk.
+after: [corp:write-design]
+feedback: []
+rework: []
+responsibilities:
+  responsible: [security-champion]
+  accountable: corp:architect
+  support: []
+  consulted: [corp:developer]
+  informed: [corp:quality-manager]
+guidance: []
